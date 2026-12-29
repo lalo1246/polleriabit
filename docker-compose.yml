@@ -39,11 +39,15 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:?Definí MYSQL_DATABASE en .env}
       MYSQL_USER: ${MYSQL_USER:?Definí MYSQL_USER en .env}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Definí MYSQL_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Definí MYSQL_ROOT_PASSWORD en .env}
+      NODE_ENV: ${NODE_ENV:-development}
+      JWT_SECRET: ${JWT_SECRET:?Definí JWT_SECRET en .env}
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
     ports:
       - "${BACKEND_PORT:?Definí BACKEND_PORT en .env}:${BACKEND_PORT:?Definí BACKEND_PORT en .env}"
     volumes:
       - ./backend:/app
+      - ./database:/database:ro
       - backend_node_modules:/app/node_modules
     command: npm run dev
 

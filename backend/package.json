@@ -5,10 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon --legacy-watch --watch src src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "create-superadmin": "node src/scripts/createSuperadmin.js",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.14.0"
   },
   "devDependencies": {
