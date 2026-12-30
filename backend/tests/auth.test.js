@@ -179,17 +179,30 @@ describe('autenticación', () => {
 });
 
 describe('permisos por rol', () => {
-  it('superadmin crea negocios, cambia su estado y crea dueños; no opera datos de un negocio', async () => {
+  it('superadmin crea negocios con dueño, cambia su estado y no opera datos de un negocio', async () => {
     const cookie = (await login(superadmin.email)).cookie;
     assert.equal((await api('/api/negocios', { cookie })).status, 200);
 
     const negocio = await api('/api/negocios', {
       method: 'POST',
       cookie,
-      body: { nombre: 'Test C' },
+      body: {
+        nombre: 'Test C',
+        dueno: { nombre: 'DuenoC', email: 'duenoC@test.local', password: testPassword },
+      },
     });
     assert.equal(negocio.status, 201);
     assert.equal(negocio.data.estado, 'activo');
+    assert.equal(negocio.data.dueno.email, 'duenoc@test.local');
+    assert.equal(negocio.data.dueno.nombre, 'DuenoC');
+
+    const [creados] = await pool.query(
+      'SELECT id, rol, negocio_id FROM usuarios WHERE email = ?',
+      ['duenoc@test.local']
+    );
+    assert.equal(creados.length, 1);
+    assert.equal(creados[0].rol, 'dueno');
+    assert.equal(creados[0].negocio_id, negocio.data.id);
 
     const suspendido = await api(`/api/negocios/${negocio.data.id}/estado`, {
       method: 'PATCH',
@@ -208,19 +221,18 @@ describe('permisos por rol', () => {
     });
     assert.equal(activado.status, 200);
 
-    const dueno = await api('/api/usuarios', {
+    const duplicado = await api('/api/negocios', {
       method: 'POST',
       cookie,
       body: {
-        negocio_id: negocio.data.id,
-        rol: 'dueno',
-        nombre: 'DuenoC',
-        email: 'duenoC@test.local',
-        password: testPassword,
+        nombre: 'Test D',
+        dueno: { nombre: 'Otro', email: 'duenoC@test.local', password: testPassword },
       },
     });
-    assert.equal(dueno.status, 201);
-    assert.equal(dueno.data.negocio_id, negocio.data.id);
+    assert.equal(duplicado.status, 409);
+    assert.match(duplicado.data.error, /email del dueño/i);
+    const [dNegocios] = await pool.query('SELECT id FROM negocios WHERE nombre = ?', ['Test D']);
+    assert.equal(dNegocios.length, 0);
 
     const empleado = await api('/api/usuarios', {
       method: 'POST',

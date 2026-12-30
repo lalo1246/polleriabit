@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { pool } from '../db.js';
+import { pool, withTransaction } from '../db.js';
 import { requireAuth, requireRole, requireNegocio } from '../auth.js';
 import { isEmail, isPositiveInt } from '../validation.js';
 
@@ -9,7 +9,13 @@ router.use(requireAuth);
 
 router.get('/negocios', requireRole('superadmin'), async (_req, res, next) => {
   try {
-    const [rows] = await pool.query('SELECT id, nombre, estado FROM negocios ORDER BY id');
+    const [rows] = await pool.query(
+      `SELECT n.id, n.nombre, n.estado,
+              d.id AS dueno_id, d.nombre AS dueno_nombre, d.email AS dueno_email
+       FROM negocios n
+       LEFT JOIN usuarios d ON d.negocio_id = n.id AND d.rol = 'dueno'
+       ORDER BY n.id`
+    );
     return res.json(rows);
   } catch (error) {
     return next(error);
@@ -18,19 +24,42 @@ router.get('/negocios', requireRole('superadmin'), async (_req, res, next) => {
 
 router.post('/negocios', requireRole('superadmin'), async (req, res, next) => {
   const nombre = String(req.body?.nombre ?? '').trim();
-  const estado = req.body?.estado ?? 'activo';
+  const duenoNombre = String(req.body?.dueno?.nombre ?? '').trim();
+  const duenoEmail = String(req.body?.dueno?.email ?? '').trim().toLowerCase();
+  const duenoPassword = String(req.body?.dueno?.password ?? '');
 
-  if (!nombre || nombre.length > 120 || !['activo', 'suspendido'].includes(estado)) {
-    return res.status(400).json({ error: 'Nombre o estado inválido' });
+  if (!nombre || nombre.length > 120) {
+    return res.status(400).json({ error: 'Nombre de negocio inválido' });
+  }
+  if (!duenoNombre || duenoNombre.length > 120 || !isEmail(duenoEmail) || duenoPassword.length < 8) {
+    return res.status(400).json({ error: 'Nombre, email o contraseña del dueño inválidos (mínimo 8 caracteres)' });
   }
 
   try {
-    const [result] = await pool.query(
-      'INSERT INTO negocios (nombre, estado) VALUES (?, ?)',
-      [nombre, estado]
-    );
-    return res.status(201).json({ id: Number(result.insertId), nombre, estado });
+    const passwordHash = await bcrypt.hash(duenoPassword, 12);
+    const creado = await withTransaction(async (conn) => {
+      const [negocioResult] = await conn.query(
+        'INSERT INTO negocios (nombre, estado) VALUES (?, ?)',
+        [nombre, 'activo']
+      );
+      const negocioId = Number(negocioResult.insertId);
+      const [duenoResult] = await conn.query(
+        `INSERT INTO usuarios (negocio_id, nombre, email, password_hash, rol, activo)
+         VALUES (?, ?, ?, ?, 'dueno', 1)`,
+        [negocioId, duenoNombre, duenoEmail, passwordHash]
+      );
+      return {
+        id: negocioId,
+        nombre,
+        estado: 'activo',
+        dueno: { id: Number(duenoResult.insertId), nombre: duenoNombre, email: duenoEmail },
+      };
+    });
+    return res.status(201).json(creado);
   } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'El email del dueño ya está registrado' });
+    }
     return next(error);
   }
 });
@@ -49,6 +78,85 @@ router.patch('/negocios/:id/estado', requireRole('superadmin'), async (req, res,
       return res.status(404).json({ error: 'Negocio no encontrado' });
     }
     return res.json({ id: Number(req.params.id), estado });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+async function cargarNegocio(req, res, next) {
+  if (!isPositiveInt(req.params.id)) {
+    return res.status(400).json({ error: 'id de negocio inválido' });
+  }
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, nombre, estado FROM negocios WHERE id = ?',
+      [req.params.id]
+    );
+    if (!rows[0]) {
+      return res.status(404).json({ error: 'Negocio no encontrado' });
+    }
+    req.negocio = { id: Number(rows[0].id), nombre: rows[0].nombre, estado: rows[0].estado };
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+router.get('/negocios/:id', requireRole('superadmin'), cargarNegocio, async (req, res) => {
+  return res.json(req.negocio);
+});
+
+router.get('/negocios/:id/usuarios', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, negocio_id, nombre, email, rol, activo, telegram_user_id
+       FROM usuarios WHERE negocio_id = ? ORDER BY id`,
+      [req.negocio.id]
+    );
+    return res.json(rows);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/productos', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, nombre, unidad_venta, precio, insumo_id, activo
+       FROM productos WHERE negocio_id = ? ORDER BY id`,
+      [req.negocio.id]
+    );
+    return res.json(rows);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/ventas', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, numero_pedido, origen, estado, medio_pago, subtotal,
+              adicional_envio, total, pago_cadete, created_at
+       FROM ventas WHERE negocio_id = ? ORDER BY id DESC LIMIT 50`,
+      [req.negocio.id]
+    );
+    return res.json(rows);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/compras', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT c.id, c.fecha, c.insumo_id, i.nombre AS insumo, c.cantidad, c.costo_total
+       FROM compras c
+       JOIN insumos i ON i.negocio_id = c.negocio_id AND i.id = c.insumo_id
+       WHERE c.negocio_id = ?
+       ORDER BY c.fecha DESC, c.id DESC`,
+      [req.negocio.id]
+    );
+    return res.json(rows);
   } catch (error) {
     return next(error);
   }

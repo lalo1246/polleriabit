@@ -24,3 +24,11 @@ SaaS multi-negocio para gestión de pollerías.
 - `numero_pedido` es correlativo por negocio y lo asigna el trigger `trg_ventas_numero_pedido` con `contadores_pedidos` (atómico ante ventas simultáneas, sin duplicados ni huecos).
 - Las cuentas las crea el administrador del sistema; no hay registro público. Roles: `superadmin`, `dueno`, `empleado`. Solo `superadmin` tiene `negocio_id NULL`.
 - `negocios.estado` es `activo` o `suspendido`.
+- Excepción de acceso (solo `superadmin`, solo lectura): puede consultar los datos de cualquier negocio indicando el `negocio_id` en la ruta (`/api/negocios/:id/...`); nunca modifica datos operativos. Para `dueno` y `empleado`, `negocio_id` sale siempre de la sesión. Toda sección nueva que se agregue (clientes, delivery, etc.) debe quedar visible también en esta vista de superadmin.
+
+## Migraciones y operación
+
+- Todo cambio de esquema va en un archivo numerado nuevo en `database/migrations/` y se aplica con `npm run migrate` (también lo ejecuta el backend al arrancar y los tests sobre `polleriabit_test`). No se editan migraciones ya registradas en `schema_migrations`.
+- Nunca borrar ni recrear la base de desarrollo (`polleriabit`), ni usar `docker compose down -v`, sin pedir confirmación explícita antes.
+- `database/init.sql` solo crea bases y permisos; los datos de ejemplo viven en `database/seed.sql` y se cargan explícitamente con `npm run seed` (solo dev). Los tests usan exclusivamente `polleriabit_test`.
+- MySQL 8 con binlog activo requiere `log_bin_trust_function_creators=1` para crear triggers con el usuario de la app sin `SUPER` (error 1419); configurarlo también en producción. El backend en ejecución nunca se conecta como `root`; los tests usan `root` solo para crear/recrear `polleriabit_test` y luego corren migraciones con el usuario de la app.

@@ -7,7 +7,9 @@
     "dev": "nodemon --legacy-watch --watch src src/server.js",
     "start": "node src/server.js",
     "create-superadmin": "node src/scripts/createSuperadmin.js",
-    "test": "node --test tests/*.test.js"
+    "migrate": "node src/scripts/migrate.js",
+    "seed": "node src/scripts/seedDev.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
