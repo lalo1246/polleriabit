@@ -101,13 +101,21 @@ export default function PanelSuperadmin() {
       <header className="border-b border-tinta/15 bg-superficie">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <span className="font-display text-2xl font-extrabold tracking-tight text-cartel">{SITE.nombre}</span>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
-          >
-            {textos.panel.cerrarSesion}
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/cambiar-password"
+              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
+            >
+              {textos.panel.cambiarPassword}
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
+            >
+              {textos.panel.cerrarSesion}
+            </button>
+          </div>
         </div>
       </header>
 

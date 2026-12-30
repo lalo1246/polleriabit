@@ -27,6 +27,12 @@ export function AuthProvider({ children }) {
     recargar().catch(() => {});
   }, [recargar]);
 
+  useEffect(() => {
+    const onPasswordRequired = () => recargar().catch(() => {});
+    window.addEventListener('polleriabit:password-change-required', onPasswordRequired);
+    return () => window.removeEventListener('polleriabit:password-change-required', onPasswordRequired);
+  }, [recargar]);
+
   const login = useCallback(
     async (email, password) => {
       await apiFetch('/api/auth/login', { method: 'POST', body: { email, password } });
@@ -40,9 +46,24 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   }, []);
 
+  const cambiarPassword = useCallback(
+    async (passwordActual, passwordNueva, passwordRepetida) => {
+      const data = await apiFetch('/api/auth/password', {
+        method: 'POST',
+        body: {
+          password_actual: passwordActual,
+          password_nueva: passwordNueva,
+          password_repetida: passwordRepetida,
+        },
+      });
+      return recargar().then(() => data);
+    },
+    [recargar]
+  );
+
   const value = useMemo(
-    () => ({ usuario, cargando, login, logout, recargar }),
-    [usuario, cargando, login, logout, recargar]
+    () => ({ usuario, cargando, login, logout, recargar, cambiarPassword }),
+    [usuario, cargando, login, logout, recargar, cambiarPassword]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

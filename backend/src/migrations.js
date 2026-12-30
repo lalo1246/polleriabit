@@ -26,6 +26,8 @@ const EXPECTED_SCHEMA = {
         password_hash: { type: 'varchar(255)', nullable: 'NO', default: null, extra: '' },
         rol: { type: "enum('superadmin','dueno','empleado')", nullable: 'NO', default: null, extra: '' },
         activo: { type: 'tinyint(1)', nullable: 'NO', default: '1', extra: '' },
+        debe_cambiar_password: { type: 'tinyint(1)', nullable: 'NO', default: '0', extra: '' },
+        sesion_version: { type: 'int unsigned', nullable: 'NO', default: '0', extra: '' },
         telegram_user_id: { type: 'bigint unsigned', nullable: 'YES', default: null, extra: '' },
         created_at: { type: 'timestamp', nullable: 'NO', default: 'CURRENT_TIMESTAMP', extra: 'DEFAULT_GENERATED' },
         updated_at: { type: 'timestamp', nullable: 'NO', default: 'CURRENT_TIMESTAMP', extra: 'DEFAULT_GENERATED on update CURRENT_TIMESTAMP' },

@@ -281,6 +281,7 @@ describe('permisos por rol', () => {
     assert.equal(empleado.status, 201);
     assert.equal(empleado.data.negocio_id, negocioA);
     empleadoA = { id: empleado.data.id, email: empleado.data.email };
+    await pool.query('UPDATE usuarios SET debe_cambiar_password = 0 WHERE id = ?', [empleadoA.id]);
 
     const lista = await api('/api/usuarios', { cookie });
     assert.equal(lista.status, 200);

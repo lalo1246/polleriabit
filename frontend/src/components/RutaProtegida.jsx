@@ -1,9 +1,10 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { SITE } from '../config.js';
 
 export default function RutaProtegida({ children }) {
   const { usuario, cargando } = useAuth();
+  const { pathname } = useLocation();
 
   if (cargando) {
     return (
@@ -15,6 +16,10 @@ export default function RutaProtegida({ children }) {
 
   if (!usuario) {
     return <Navigate to="/ingresar" replace />;
+  }
+
+  if (usuario.debe_cambiar_password && pathname !== '/cambiar-password') {
+    return <Navigate to="/cambiar-password" replace />;
   }
 
   return children;

@@ -26,7 +26,7 @@ router.post('/login', loginLimiter, async (req, res, next) => {
 
   try {
     const [rows] = await pool.query(
-      `SELECT u.id, u.password_hash, u.activo, u.rol, u.negocio_id, n.estado AS negocio_estado
+      `SELECT u.id, u.password_hash, u.activo, u.rol, u.negocio_id, u.sesion_version, n.estado AS negocio_estado
        FROM usuarios u
        LEFT JOIN negocios n ON n.id = u.negocio_id
        WHERE LOWER(u.email) = ?`,
@@ -45,8 +45,71 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       return res.status(403).json({ error: 'El negocio no está activo' });
     }
 
-    setSessionCookie(res, signSession(user.id));
+    setSessionCookie(res, signSession(user.id, user.sesion_version));
     return res.json({ ok: true });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.auth?.userId ?? 'sin-sesion'}`,
+  message: { error: 'Demasiados intentos de cambio de contraseña. Intentá más tarde.' },
+});
+
+router.post('/password', requireAuth, passwordLimiter, async (req, res, next) => {
+  const actual = String(req.body?.password_actual ?? '');
+  const nueva = String(req.body?.password_nueva ?? '');
+  const repetida = String(req.body?.password_repetida ?? '');
+
+  if (!actual || !nueva || !repetida) {
+    return res.status(400).json({ error: 'Contraseña actual, nueva y repetición son obligatorias' });
+  }
+  if (nueva.length < 8) {
+    return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres' });
+  }
+  if (nueva !== repetida) {
+    return res.status(400).json({ error: 'La nueva contraseña y la repetición no coinciden' });
+  }
+  if (nueva === actual) {
+    return res.status(400).json({ error: 'La nueva contraseña debe ser distinta de la actual' });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      'SELECT password_hash, sesion_version FROM usuarios WHERE id = ?',
+      [req.auth.userId]
+    );
+    const user = rows[0];
+    if (!user) {
+      return res.status(401).json({ error: 'Sesión inválida' });
+    }
+    if (!(await bcrypt.compare(actual, user.password_hash))) {
+      return res.status(400).json({ error: 'La contraseña actual es incorrecta' });
+    }
+    if (await bcrypt.compare(nueva, user.password_hash)) {
+      return res.status(400).json({ error: 'La nueva contraseña debe ser distinta de la actual' });
+    }
+
+    const hash = await bcrypt.hash(nueva, 12);
+    const version = Number(user.sesion_version) + 1;
+    const [result] = await pool.query(
+      `UPDATE usuarios
+       SET password_hash = ?, debe_cambiar_password = 0, sesion_version = ?
+       WHERE id = ? AND sesion_version = ?`,
+      [hash, version, req.auth.userId, user.sesion_version]
+    );
+    if (result.affectedRows === 0) {
+      return res.status(409).json({ error: 'La contraseña ya fue cambiada en otra sesión. Ingresá nuevamente.' });
+    }
+
+    setSessionCookie(res, signSession(req.auth.userId, version));
+    return res.json({ ok: true, debe_cambiar_password: false });
   } catch (error) {
     return next(error);
   }
@@ -65,6 +128,7 @@ router.get('/me', requireAuth, (req, res) => {
     rol: req.auth.rol,
     negocio_id: req.auth.negocioId,
     negocio_nombre: req.auth.negocioNombre,
+    debe_cambiar_password: req.auth.debeCambiarPassword,
   });
 });
 

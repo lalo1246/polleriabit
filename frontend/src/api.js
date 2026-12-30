@@ -27,6 +27,9 @@ export async function apiFetch(path, { method = 'GET', body } = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 403 && data?.debe_cambiar_password && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('polleriabit:password-change-required'));
+    }
     throw new ApiError(response.status, data?.error || 'Error en la solicitud', data);
   }
   return data;

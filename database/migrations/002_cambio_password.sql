@@ -1,0 +1,3 @@
+ALTER TABLE usuarios
+  ADD COLUMN debe_cambiar_password TINYINT(1) NOT NULL DEFAULT 0,
+  ADD COLUMN sesion_version INT UNSIGNED NOT NULL DEFAULT 0;

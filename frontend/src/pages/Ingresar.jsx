@@ -14,7 +14,7 @@ export default function Ingresar() {
   const [enviando, setEnviando] = useState(false);
 
   if (!cargando && usuario) {
-    return <Navigate to="/panel" replace />;
+    return <Navigate to={usuario.debe_cambiar_password ? '/cambiar-password' : '/panel'} replace />;
   }
 
   const handleSubmit = async (event) => {
@@ -23,8 +23,8 @@ export default function Ingresar() {
     setEnviando(true);
 
     try {
-      await login(email.trim(), password);
-      navigate('/panel', { replace: true });
+      const sesion = await login(email.trim(), password);
+      navigate(sesion?.debe_cambiar_password ? '/cambiar-password' : '/panel', { replace: true });
     } catch (err) {
       if (err.status === 401) {
         setError(textos.login.errorCredenciales);

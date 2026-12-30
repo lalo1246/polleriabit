@@ -44,8 +44,8 @@ router.post('/negocios', requireRole('superadmin'), async (req, res, next) => {
       );
       const negocioId = Number(negocioResult.insertId);
       const [duenoResult] = await conn.query(
-        `INSERT INTO usuarios (negocio_id, nombre, email, password_hash, rol, activo)
-         VALUES (?, ?, ?, ?, 'dueno', 1)`,
+        `INSERT INTO usuarios (negocio_id, nombre, email, password_hash, rol, activo, debe_cambiar_password)
+         VALUES (?, ?, ?, ?, 'dueno', 1, 1)`,
         [negocioId, duenoNombre, duenoEmail, passwordHash]
       );
       return {
@@ -201,8 +201,8 @@ router.post('/usuarios', requireRole('superadmin', 'dueno'), async (req, res, ne
     }
     const passwordHash = await bcrypt.hash(password, 12);
     const [result] = await pool.query(
-      `INSERT INTO usuarios (negocio_id, nombre, email, password_hash, rol, activo, telegram_user_id)
-       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+      `INSERT INTO usuarios (negocio_id, nombre, email, password_hash, rol, activo, telegram_user_id, debe_cambiar_password)
+       VALUES (?, ?, ?, ?, ?, 1, ?, 1)`,
       [negocioId, nombre, email, passwordHash, bodyRol, telegramUserId]
     );
     return res.status(201).json({
