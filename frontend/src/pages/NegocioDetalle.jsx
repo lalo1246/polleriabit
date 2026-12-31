@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { apiFetch, ApiError } from '../api.js';
+import PanelLayout from '../components/PanelLayout.jsx';
 import { SITE } from '../config.js';
+import { formatearPrecio } from '../format.js';
 
 const { textos } = SITE;
 const t = textos.detalleNegocio;
@@ -82,37 +84,28 @@ export default function NegocioDetalle() {
       <Tabla
         columnas={[t.columnas.nombre, t.columnas.unidad, t.columnas.precio, t.columnas.activo]}
         filas={datos.productos}
-        renderFila={(p) => [p.nombre, p.unidad_venta, `$ ${p.precio}`, p.activo ? 'Sí' : 'No']}
+        renderFila={(p) => [p.nombre, p.unidad_venta, formatearPrecio(p.precio), p.activo ? 'Sí' : 'No']}
       />
     ),
     ventas: (
       <Tabla
         columnas={[t.columnas.pedido, t.columnas.fecha, t.columnas.estado, t.columnas.total]}
         filas={datos.ventas}
-        renderFila={(v) => [`#${v.numero_pedido}`, new Date(v.created_at).toLocaleString('es-AR'), v.estado, `$ ${v.total}`]}
+        renderFila={(v) => [`#${v.numero_pedido}`, new Date(v.created_at).toLocaleString('es-AR'), v.estado, formatearPrecio(v.total)]}
       />
     ),
     compras: (
       <Tabla
         columnas={[t.columnas.fecha, t.columnas.insumo, t.columnas.cantidad, t.columnas.costo]}
         filas={datos.compras}
-        renderFila={(c) => [new Date(c.fecha).toLocaleString('es-AR'), c.insumo, c.cantidad, `$ ${c.costo_total}`]}
+        renderFila={(c) => [new Date(c.fecha).toLocaleString('es-AR'), c.insumo, c.cantidad, formatearPrecio(c.costo_total)]}
       />
     ),
   };
 
   return (
-    <div className="min-h-screen bg-papel">
-      <header className="border-b border-tinta/15 bg-superficie">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <span className="font-display text-2xl font-extrabold tracking-tight text-cartel">{SITE.nombre}</span>
-          <Link to="/panel" className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta">
-            {t.volver}
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+    <PanelLayout negocioNombre={negocio?.nombre}>
+      <div>
         {cargando ? (
           <p className="text-texto-suave">{textos.panel.cargando}</p>
         ) : error ? (
@@ -159,7 +152,7 @@ export default function NegocioDetalle() {
             </section>
           </>
         )}
-      </main>
-    </div>
+      </div>
+    </PanelLayout>
   );
 }

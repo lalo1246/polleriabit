@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { apiFetch, ApiError } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import PanelLayout from './PanelLayout.jsx';
+import Modal from './Modal.jsx';
 import { SITE } from '../config.js';
+import { formatearPrecio, formatearUnidades } from '../format.js';
 
 const { textos } = SITE;
 const t = textos.productos;
+
+const PRODUCTO_VACIO = { nombre: '', unidad_venta: 'kg', unidades_por_venta: '1', precio: '' };
 
 function mensajeError(error, fallback) {
   if (error instanceof ApiError && error.status === 0) return textos.login.errorServidor;
@@ -14,7 +19,14 @@ function mensajeError(error, fallback) {
 }
 
 function etiquetaUnidad(unidad) {
-  return unidad === 'kg' ? t.kg : t.unidad;
+  return unidad === 'kg' ? 'Por kg' : 'Por unidad';
+}
+
+function descripcionCatalogo(item) {
+  const unidades = item.unidad_venta === 'kg'
+    ? etiquetaUnidad(item.unidad_venta)
+    : formatearUnidades(item.unidades_que_descuenta);
+  return `${unidades} · ${item.insumo_sugerido}`;
 }
 
 export default function ProductosNegocio({ superadminMode = false }) {
@@ -30,15 +42,22 @@ export default function ProductosNegocio({ superadminMode = false }) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
-  const [errorForm, setErrorForm] = useState('');
-  const [ocupado, setOcupado] = useState(false);
-
-  const [seleccionCatalogo, setSeleccionCatalogo] = useState([]);
   const [resultadoCatalogo, setResultadoCatalogo] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [errorModal, setErrorModal] = useState('');
 
-  const [form, setForm] = useState({ nombre: '', unidad_venta: 'kg', unidades_por_venta: '1', precio: '' });
-  const [mostrandoForm, setMostrandoForm] = useState(false);
+  const [busqueda, setBusqueda] = useState('');
+  const [filtro, setFiltro] = useState('todos');
+
+  const [modalCatalogo, setModalCatalogo] = useState(false);
+  const [seleccion, setSeleccion] = useState({});
+
+  const [modalPropio, setModalPropio] = useState(false);
+  const [formPropio, setFormPropio] = useState(PRODUCTO_VACIO);
+
   const [editando, setEditando] = useState(null);
+  const [formEdit, setFormEdit] = useState(PRODUCTO_VACIO);
+  const [formEditInicial, setFormEditInicial] = useState(PRODUCTO_VACIO);
 
   const cargar = useCallback(async () => {
     setError('');
@@ -62,86 +81,149 @@ export default function ProductosNegocio({ superadminMode = false }) {
   useEffect(() => { cargar(); }, [cargar]);
 
   const vinculados = useMemo(
-    () => new Set(productos.map((p) => (p.catalogo_producto_id ? Number(p.catalogo_producto_id) : null)).filter(Boolean)),
+    () => new Set(productos
+      .map((p) => (p.catalogo_producto_id ? Number(p.catalogo_producto_id) : null))
+      .filter(Boolean)),
     [productos]
   );
 
-  const toggleCatalogo = (id) => {
-    setSeleccionCatalogo((actual) =>
-      actual.includes(id) ? actual.filter((x) => x !== id) : [...actual, id]
-    );
+  const catalogoDisponible = useMemo(
+    () => catalogo.filter((item) => !vinculados.has(Number(item.id))),
+    [catalogo, vinculados]
+  );
+
+  const productosFiltrados = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    return productos.filter((producto) => {
+      const activo = Number(producto.activo) === 1;
+      if (filtro === 'activos' && !activo) return false;
+      if (filtro === 'inactivos' && activo) return false;
+      if (!texto) return true;
+      return producto.nombre.toLowerCase().includes(texto)
+        || String(producto.insumo_nombre ?? '').toLowerCase().includes(texto);
+    });
+  }, [productos, busqueda, filtro]);
+
+  const abrirCatalogo = () => {
+    setSeleccion({});
+    setErrorModal('');
+    setAviso('');
+    setModalCatalogo(true);
+  };
+
+  const toggleSeleccion = (id) => {
+    setSeleccion((actual) => {
+      const copia = { ...actual };
+      if (copia[id]) delete copia[id];
+      else copia[id] = { precio: '' };
+      return copia;
+    });
+  };
+
+  const cambiarPrecioSeleccion = (id, precio) => {
+    setSeleccion((actual) => ({ ...actual, [id]: { ...actual[id], precio } }));
   };
 
   const agregarDesdeCatalogo = async () => {
-    if (!seleccionCatalogo.length) return;
+    const items = Object.entries(seleccion).map(([id, valor]) => ({
+      catalogo_producto_id: Number(id),
+      precio: valor.precio.trim() === '' ? null : valor.precio.trim(),
+    }));
+    if (!items.length) {
+      setErrorModal(t.sinSeleccion);
+      return;
+    }
     setOcupado(true);
+    setErrorModal('');
     setError('');
-    setErrorForm('');
     setAviso('');
     setResultadoCatalogo(null);
     try {
       const data = await apiFetch(`${base}/productos/desde-catalogo`, {
         method: 'POST',
-        body: { catalogo_ids: seleccionCatalogo },
+        body: { items },
       });
+      setModalCatalogo(false);
+      setSeleccion({});
       setResultadoCatalogo(data);
-      setSeleccionCatalogo([]);
+      if (data.creados.length > 0) setAviso(t.guardado);
       await cargar();
     } catch (err) {
-      setErrorForm(mensajeError(err, t.errorGuardar));
+      setErrorModal(mensajeError(err, t.errorGuardar));
     } finally {
       setOcupado(false);
     }
+  };
+
+  const abrirPropio = () => {
+    setFormPropio({ ...PRODUCTO_VACIO });
+    setErrorModal('');
+    setAviso('');
+    setModalPropio(true);
   };
 
   const guardarPropio = async (event) => {
     event.preventDefault();
     setOcupado(true);
+    setErrorModal('');
     setError('');
-    setErrorForm('');
     setAviso('');
     try {
       await apiFetch(`${base}/productos`, {
         method: 'POST',
         body: {
-          nombre: form.nombre.trim(),
-          unidad_venta: form.unidad_venta,
-          unidades_por_venta: form.unidades_por_venta,
-          precio: form.precio.trim() === '' ? null : form.precio.trim(),
+          nombre: formPropio.nombre.trim(),
+          unidad_venta: formPropio.unidad_venta,
+          unidades_por_venta: formPropio.unidades_por_venta,
+          precio: formPropio.precio.trim() === '' ? null : formPropio.precio.trim(),
         },
       });
-      setForm({ nombre: '', unidad_venta: 'kg', unidades_por_venta: '1', precio: '' });
-      setMostrandoForm(false);
+      setModalPropio(false);
+      setFormPropio({ ...PRODUCTO_VACIO });
       setAviso(t.guardado);
       await cargar();
     } catch (err) {
-      setErrorForm(mensajeError(err, t.errorGuardar));
+      setErrorModal(mensajeError(err, t.errorGuardar));
     } finally {
       setOcupado(false);
     }
   };
 
+  const abrirEdicion = (producto) => {
+    const inicial = {
+      nombre: producto.nombre,
+      unidad_venta: producto.unidad_venta,
+      unidades_por_venta: String(Number(producto.unidades_por_venta)),
+      precio: producto.precio ?? '',
+    };
+    setEditando(producto);
+    setFormEdit(inicial);
+    setFormEditInicial(inicial);
+    setErrorModal('');
+    setAviso('');
+  };
+
   const guardarEdicion = async (event) => {
     event.preventDefault();
     setOcupado(true);
+    setErrorModal('');
     setError('');
-    setErrorForm('');
     setAviso('');
     try {
       await apiFetch(`${base}/productos/${editando.id}`, {
         method: 'PATCH',
         body: {
-          nombre: editando.nombre.trim(),
-          unidad_venta: editando.unidad_venta,
-          unidades_por_venta: editando.unidades_por_venta,
-          precio: String(editando.precio ?? '').trim() === '' ? null : String(editando.precio).trim(),
+          nombre: formEdit.nombre.trim(),
+          unidad_venta: formEdit.unidad_venta,
+          unidades_por_venta: formEdit.unidades_por_venta,
+          precio: String(formEdit.precio ?? '').trim() === '' ? null : String(formEdit.precio).trim(),
         },
       });
       setEditando(null);
       setAviso(t.guardado);
       await cargar();
     } catch (err) {
-      setErrorForm(mensajeError(err, t.errorGuardar));
+      setErrorModal(mensajeError(err, t.errorGuardar));
     } finally {
       setOcupado(false);
     }
@@ -150,7 +232,7 @@ export default function ProductosNegocio({ superadminMode = false }) {
   const cambiarActivo = async (producto) => {
     setOcupado(true);
     setError('');
-    setErrorForm('');
+    setAviso('');
     try {
       await apiFetch(`${base}/productos/${producto.id}`, {
         method: 'PATCH',
@@ -158,253 +240,312 @@ export default function ProductosNegocio({ superadminMode = false }) {
       });
       await cargar();
     } catch (err) {
-      setErrorForm(mensajeError(err, t.errorGuardar));
+      setError(mensajeError(err, t.errorGuardar));
     } finally {
       setOcupado(false);
     }
   };
 
-  const volver = superadminMode ? `/panel/negocios/${negocioId}` : '/panel';
+  const cambiosPropio = JSON.stringify(formPropio) !== JSON.stringify(PRODUCTO_VACIO);
+  const cambiosEdit = JSON.stringify(formEdit) !== JSON.stringify(formEditInicial);
 
   return (
-    <div className="min-h-screen bg-papel">
-      <header className="border-b border-tinta/15 bg-superficie">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <span className="font-display text-2xl font-extrabold tracking-tight text-cartel">{SITE.nombre}</span>
-          <Link
-            to={volver}
-            className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
-          >
-            {t.volver}
-          </Link>
+    <PanelLayout negocioNombre={negocioNombre}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold text-hoja">{t.editando}: {negocioNombre || '—'}</p>
+          <h1 className="font-display mt-1 text-3xl font-extrabold sm:text-4xl">{t.titulo}</h1>
+          {!puedeEditar && <p className="mt-2 text-sm text-texto-suave">{t.soloLectura}</p>}
         </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-        <p className="text-sm font-semibold text-hoja">{t.editando}: {negocioNombre || '—'}</p>
-        <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <h1 className="font-display text-3xl font-extrabold sm:text-4xl">{t.titulo}</h1>
-          {!puedeEditar && <p className="text-sm text-texto-suave">{t.soloLectura}</p>}
-        </div>
-
-        {error && <p role="alert" className="mt-6 rounded-xl border border-error bg-error-fondo px-4 py-3 text-base text-error">{error}</p>}
-        {aviso && <p role="status" className="mt-6 rounded-xl border border-hoja/30 bg-hoja/10 px-4 py-3 text-base text-hoja">{aviso}</p>}
-        {errorForm && <p role="alert" className="mt-4 rounded-xl border border-error bg-error-fondo px-4 py-3 text-base text-error">{errorForm}</p>}
-
-        {resultadoCatalogo && (
-          <div className="mt-6 rounded-2xl border border-hoja/30 bg-superficie p-4 text-sm">
-            <p className="font-semibold text-hoja">{t.creados}: {resultadoCatalogo.creados.length}</p>
-            {resultadoCatalogo.existentes.length > 0 && (
-              <div className="mt-3 text-texto-suave">
-                <p className="font-semibold text-tinta">{t.existentes}:</p>
-                <ul className="mt-1 list-inside list-disc">
-                  {resultadoCatalogo.existentes.map((item) => (
-                    <li key={item.catalogo_producto_id}>
-                      {item.catalogo_nombre} ({item.motivo === 'ya_vinculado' ? t.motivoYaVinculado : t.motivoNombreExistente})
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+        {puedeEditar && (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={abrirCatalogo}
+              className="inline-flex min-h-12 items-center justify-center rounded-full bg-tinta px-5 text-base font-semibold text-papel"
+            >
+              {t.agregarDelCatalogo}
+            </button>
+            <button
+              type="button"
+              onClick={abrirPropio}
+              className="inline-flex min-h-12 items-center justify-center rounded-full border border-tinta/25 px-5 text-base font-semibold text-tinta"
+            >
+              {t.productoPropio}
+            </button>
           </div>
         )}
+      </div>
 
+      {error && <p role="alert" className="mt-5 rounded-xl border border-error bg-error-fondo px-4 py-3 text-base text-error">{error}</p>}
+      {aviso && <p role="status" className="mt-5 rounded-xl border border-hoja/30 bg-hoja/10 px-4 py-3 text-base text-hoja">{aviso}</p>}
+
+      {resultadoCatalogo && (
+        <div className="mt-4 rounded-2xl border border-hoja/30 bg-superficie p-4 text-sm">
+          <p className="font-semibold text-hoja">{t.creados}: {resultadoCatalogo.creados.length}</p>
+          {resultadoCatalogo.existentes.length > 0 && (
+            <div className="mt-2 text-texto-suave">
+              <p className="font-semibold text-tinta">{t.existentes}:</p>
+              <ul className="mt-1 list-inside list-disc">
+                {resultadoCatalogo.existentes.map((item) => (
+                  <li key={item.catalogo_producto_id}>
+                    {item.catalogo_nombre} ({item.motivo === 'ya_vinculado' ? t.motivoYaVinculado : t.motivoNombreExistente})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        <label className="sr-only" htmlFor="buscar-productos">{t.buscador}</label>
+        <input
+          id="buscar-productos"
+          type="search"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+          placeholder={t.buscador}
+          className="min-h-12 flex-1 rounded-xl border border-borde bg-superficie px-4 text-base outline-none focus:border-cartel"
+        />
+        <label className="sr-only" htmlFor="filtro-productos">Filtro</label>
+        <select
+          id="filtro-productos"
+          value={filtro}
+          onChange={(event) => setFiltro(event.target.value)}
+          className="min-h-12 rounded-xl border border-borde bg-superficie px-3 text-base outline-none focus:border-cartel sm:w-44"
+        >
+          <option value="todos">{t.filtroTodos}</option>
+          <option value="activos">{t.filtroActivos}</option>
+          <option value="inactivos">{t.filtroInactivos}</option>
+        </select>
+      </div>
+
+      <section className="mt-4">
         {cargando ? (
-          <p className="mt-8 text-texto-suave">{textos.panel.cargando}</p>
+          <p className="text-texto-suave">{textos.panel.cargando}</p>
+        ) : productos.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-tinta/20 bg-superficie p-6 text-center text-texto-suave">{t.sinDatos}</p>
+        ) : productosFiltrados.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-tinta/20 bg-superficie p-6 text-center text-texto-suave">{t.sinResultados}</p>
         ) : (
-          <>
-            {puedeEditar && (
-              <section className="mt-8 grid gap-6 lg:grid-cols-2">
-                <div className="rounded-3xl border border-tinta/15 bg-superficie p-5 sm:p-6">
-                  <h2 className="font-display text-xl font-extrabold">{t.agregarCatalogo}</h2>
-                  <p className="mt-1 text-sm text-texto-suave">{t.catalogoTitulo}</p>
-                  <div className="mt-4 space-y-2">
-                    {catalogo.length === 0 && <p className="text-sm text-texto-suave">{t.sinCatalogo}</p>}
-                    {catalogo.map((item) => {
-                      const yaEsta = vinculados.has(Number(item.id));
-                      return (
-                        <label
-                          key={item.id}
-                          className={`flex min-h-12 items-start gap-3 rounded-xl border p-3 text-sm ${yaEsta ? 'border-tinta/10 bg-papel/50 text-texto-suave' : 'border-borde bg-papel'}`}
+          <ul className="space-y-2">
+            {productosFiltrados.map((producto) => {
+              const sinPrecio = producto.precio === null || producto.precio === undefined;
+              return (
+                <li key={producto.id} className="rounded-2xl border border-tinta/15 bg-superficie p-3 sm:p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="truncate text-base font-bold sm:text-lg">{producto.nombre}</h2>
+                        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${Number(producto.activo) ? 'bg-hoja/10 text-hoja' : 'bg-cartel/10 text-cartel'}`}>
+                          {Number(producto.activo) ? t.activo : t.inactivo}
+                        </span>
+                        <span className="inline-flex rounded-full bg-papel px-2.5 py-0.5 text-xs font-semibold text-texto-suave">
+                          {producto.catalogo_producto_id ? t.catalogo : t.propio}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-texto-suave">
+                        {producto.unidad_venta === 'kg'
+                          ? etiquetaUnidad(producto.unidad_venta)
+                          : formatearUnidades(producto.unidades_por_venta)}
+                        {producto.insumo_nombre ? ` · ${t.insumo}: ${producto.insumo_nombre}` : ''}
+                      </p>
+                      <p className="mt-1 text-base font-bold text-tinta">{formatearPrecio(producto.precio)}</p>
+                    </div>
+                    {puedeEditar && (
+                      <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={() => abrirEdicion(producto)}
+                          className="inline-flex min-h-10 items-center justify-center rounded-full border border-tinta/20 px-3 text-sm font-semibold text-tinta"
                         >
-                          <input
-                            type="checkbox"
-                            className="mt-1 h-5 w-5 accent-cartel"
-                            checked={seleccionCatalogo.includes(Number(item.id))}
-                            disabled={yaEsta || ocupado}
-                            onChange={() => toggleCatalogo(Number(item.id))}
-                          />
-                          <span className="flex-1">
-                            <span className="font-semibold text-tinta">{item.nombre}</span>
-                            <span className="block text-xs text-texto-suave">
-                              {etiquetaUnidad(item.unidad_venta)} · {item.unidades_que_descuenta} u. · {item.insumo_sugerido}
-                              {yaEsta ? ` · ${t.yaEnNegocio}` : ''}
-                            </span>
-                          </span>
-                        </label>
-                      );
-                    })}
+                          {t.editar}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={ocupado || (!Number(producto.activo) && sinPrecio)}
+                          title={!Number(producto.activo) && sinPrecio ? t.precioOpcional : undefined}
+                          onClick={() => cambiarActivo(producto)}
+                          className="inline-flex min-h-10 items-center justify-center rounded-full bg-tinta px-3 text-sm font-semibold text-papel disabled:opacity-40"
+                        >
+                          {Number(producto.activo) ? t.desactivar : t.activar}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={agregarDesdeCatalogo}
-                    disabled={ocupado || seleccionCatalogo.length === 0}
-                    className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-tinta px-6 text-base font-semibold text-papel disabled:opacity-50"
-                  >
-                    {ocupado ? t.guardando : `${t.agregarSeleccionados} (${seleccionCatalogo.length})`}
-                  </button>
-                </div>
-
-                <div className="rounded-3xl border border-tinta/15 bg-superficie p-5 sm:p-6">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="font-display text-xl font-extrabold">{t.nuevoPropio}</h2>
-                    <button
-                      type="button"
-                      onClick={() => { setMostrandoForm((v) => !v); setErrorForm(''); }}
-                      className="min-h-11 rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
-                    >
-                      {mostrandoForm ? t.cancelar : t.nuevoPropio}
-                    </button>
-                  </div>
-                  {mostrandoForm && (
-                    <form onSubmit={guardarPropio} className="mt-4 space-y-4">
-                      <div className="space-y-2">
-                        <label htmlFor="prod-nombre" className="block text-sm font-semibold">{t.nombre}</label>
-                        <input id="prod-nombre" required maxLength={150} value={form.nombre}
-                          onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-                          className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-2">
-                          <label htmlFor="prod-unidad" className="block text-sm font-semibold">{t.unidadVenta}</label>
-                          <select id="prod-unidad" value={form.unidad_venta}
-                            onChange={(e) => setForm({ ...form, unidad_venta: e.target.value })}
-                            className="min-h-12 w-full rounded-xl border border-borde bg-papel px-3 text-base outline-none focus:border-cartel">
-                            <option value="kg">{t.kg}</option>
-                            <option value="unidad">{t.unidad}</option>
-                          </select>
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="prod-unidades" className="block text-sm font-semibold">{t.unidadesPorVenta}</label>
-                          <input id="prod-unidades" inputMode="decimal" required value={form.unidades_por_venta}
-                            onChange={(e) => setForm({ ...form, unidades_por_venta: e.target.value })}
-                            className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <label htmlFor="prod-precio" className="block text-sm font-semibold">{t.precioOpcional}</label>
-                        <input id="prod-precio" inputMode="decimal" value={form.precio}
-                          onChange={(e) => setForm({ ...form, precio: e.target.value })}
-                          className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
-                      </div>
-                      <button type="submit" disabled={ocupado}
-                        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-cartel px-6 text-base font-semibold text-white disabled:opacity-60">
-                        {ocupado ? t.guardando : t.guardar}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              </section>
-            )}
-
-            <section className="mt-8">
-              <h2 className="font-display text-xl font-extrabold">{t.titulo} ({productos.length})</h2>
-              {productos.length === 0 ? (
-                <p className="mt-4 text-texto-suave">{t.sinDatos}</p>
-              ) : (
-                <ul className="mt-4 space-y-4">
-                  {productos.map((producto) => {
-                    const sinPrecio = producto.precio === null || producto.precio === undefined;
-                    const editandoEste = editando?.id === producto.id;
-                    return (
-                      <li key={producto.id} className="rounded-2xl border border-tinta/15 bg-superficie p-5">
-                        {editandoEste ? (
-                          <form onSubmit={guardarEdicion} className="space-y-4">
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <div className="space-y-2 sm:col-span-2">
-                                <label className="block text-sm font-semibold">{t.nombre}</label>
-                                <input required maxLength={150} value={editando.nombre}
-                                  onChange={(e) => setEditando({ ...editando, nombre: e.target.value })}
-                                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
-                              </div>
-                              <div className="space-y-2">
-                                <label className="block text-sm font-semibold">{t.unidadVenta}</label>
-                                <select value={editando.unidad_venta}
-                                  onChange={(e) => setEditando({ ...editando, unidad_venta: e.target.value })}
-                                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-3 text-base outline-none focus:border-cartel">
-                                  <option value="kg">{t.kg}</option>
-                                  <option value="unidad">{t.unidad}</option>
-                                </select>
-                              </div>
-                              <div className="space-y-2">
-                                <label className="block text-sm font-semibold">{t.unidadesPorVenta}</label>
-                                <input inputMode="decimal" required value={editando.unidades_por_venta}
-                                  onChange={(e) => setEditando({ ...editando, unidades_por_venta: e.target.value })}
-                                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
-                              </div>
-                              <div className="space-y-2 sm:col-span-2">
-                                <label className="block text-sm font-semibold">{t.precioOpcional}</label>
-                                <input inputMode="decimal" value={editando.precio ?? ''}
-                                  onChange={(e) => setEditando({ ...editando, precio: e.target.value })}
-                                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
-                              </div>
-                            </div>
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                              <button type="submit" disabled={ocupado}
-                                className="inline-flex min-h-12 items-center justify-center rounded-full bg-cartel px-6 text-base font-semibold text-white disabled:opacity-60">
-                                {ocupado ? t.guardando : t.guardar}
-                              </button>
-                              <button type="button" onClick={() => setEditando(null)}
-                                className="inline-flex min-h-12 items-center justify-center rounded-full border border-tinta/20 px-6 text-base font-semibold text-tinta">
-                                {t.cancelar}
-                              </button>
-                            </div>
-                          </form>
-                        ) : (
-                          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                            <div className="min-w-0 space-y-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-display text-xl font-extrabold">{producto.nombre}</h3>
-                                <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${producto.activo ? 'bg-hoja/10 text-hoja' : 'bg-cartel/10 text-cartel'}`}>
-                                  {producto.activo ? t.activo : t.inactivo}
-                                </span>
-                                <span className="inline-flex rounded-full bg-papel px-3 py-1 text-xs font-semibold text-texto-suave">
-                                  {producto.catalogo_producto_id ? t.catalogo : t.propio}
-                                </span>
-                              </div>
-                              <p className="text-sm text-texto-suave">
-                                {etiquetaUnidad(producto.unidad_venta)} · {producto.unidades_por_venta} u. por venta
-                                {producto.insumo_nombre ? ` · ${t.insumo}: ${producto.insumo_nombre}` : ''}
-                              </p>
-                              <p className="text-lg font-bold text-tinta">
-                                {sinPrecio ? t.sinPrecio : `$ ${producto.precio}`}
-                              </p>
-                            </div>
-                            {puedeEditar && (
-                              <div className="flex flex-col gap-2 sm:flex-row">
-                                <button type="button" onClick={() => { setEditando({ ...producto, precio: producto.precio ?? '' }); setErrorForm(''); }}
-                                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-tinta/20 px-5 text-sm font-semibold text-tinta">
-                                  {t.editar}
-                                </button>
-                                <button type="button" disabled={ocupado || (!producto.activo && sinPrecio)}
-                                  title={!producto.activo && sinPrecio ? t.precioOpcional : undefined}
-                                  onClick={() => cambiarActivo(producto)}
-                                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-tinta px-5 text-sm font-semibold text-papel disabled:opacity-40">
-                                  {producto.activo ? t.desactivar : t.activar}
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-          </>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </main>
-    </div>
+      </section>
+
+      {modalCatalogo && (
+        <Modal
+          titulo={t.modalCatalogo}
+          onClose={() => setModalCatalogo(false)}
+          hayCambios={Object.keys(seleccion).length > 0}
+          ocupado={ocupado}
+          footer={(
+            <button
+              type="button"
+              onClick={agregarDesdeCatalogo}
+              disabled={ocupado || Object.keys(seleccion).length === 0}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-cartel px-6 text-base font-semibold text-white disabled:opacity-60"
+            >
+              {ocupado ? t.guardando : `${t.agregarSeleccionados} (${Object.keys(seleccion).length})`}
+            </button>
+          )}
+        >
+          <p className="text-sm text-texto-suave">{t.modalCatalogoAyuda}</p>
+          {errorModal && <p role="alert" className="mt-4 rounded-xl border border-error bg-error-fondo px-4 py-3 text-sm text-error">{errorModal}</p>}
+          {catalogoDisponible.length === 0 ? (
+            <p className="mt-4 text-sm text-texto-suave">{t.sinCatalogo}</p>
+          ) : (
+            <div className="mt-4 space-y-2">
+              {catalogoDisponible.map((item) => {
+                const seleccionado = seleccion[item.id];
+                return (
+                  <div key={item.id} className="rounded-2xl border border-tinta/15 bg-papel p-3">
+                    <label className="flex min-h-12 items-start gap-3">
+                      <input
+                        type="checkbox"
+                        className="mt-1 h-5 w-5 shrink-0 accent-cartel"
+                        checked={Boolean(seleccionado)}
+                        onChange={() => toggleSeleccion(item.id)}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-tinta">{item.nombre}</span>
+                        <span className="block text-xs text-texto-suave">{descripcionCatalogo(item)}</span>
+                      </span>
+                    </label>
+                    {seleccionado && (
+                      <div className="mt-2 sm:pl-8">
+                        <label className="block text-xs font-semibold text-texto-suave" htmlFor={`precio-cat-${item.id}`}>
+                          {t.precio}
+                        </label>
+                        <input
+                          id={`precio-cat-${item.id}`}
+                          inputMode="decimal"
+                          value={seleccionado.precio}
+                          onChange={(event) => cambiarPrecioSeleccion(item.id, event.target.value)}
+                          placeholder={t.precioPlaceholder}
+                          className="mt-1 min-h-12 w-full rounded-xl border border-borde bg-superficie px-4 text-base outline-none focus:border-cartel"
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Modal>
+      )}
+
+      {modalPropio && (
+        <Modal
+          titulo={t.modalPropio}
+          onClose={() => setModalPropio(false)}
+          hayCambios={cambiosPropio}
+          ocupado={ocupado}
+          footer={(
+            <button
+              type="submit"
+              form="form-producto-propio"
+              disabled={ocupado}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-cartel px-6 text-base font-semibold text-white disabled:opacity-60"
+            >
+              {ocupado ? t.guardando : t.guardar}
+            </button>
+          )}
+        >
+          <form id="form-producto-propio" onSubmit={guardarPropio} className="space-y-4">
+            <div className="space-y-2">
+              <label htmlFor="prod-nombre" className="block text-sm font-semibold">{t.nombre}</label>
+              <input id="prod-nombre" required maxLength={150} value={formPropio.nombre}
+                onChange={(e) => setFormPropio({ ...formPropio, nombre: e.target.value })}
+                className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label htmlFor="prod-unidad" className="block text-sm font-semibold">{t.unidadVenta}</label>
+                <select id="prod-unidad" value={formPropio.unidad_venta}
+                  onChange={(e) => setFormPropio({ ...formPropio, unidad_venta: e.target.value })}
+                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-3 text-base outline-none focus:border-cartel">
+                  <option value="kg">{t.kg}</option>
+                  <option value="unidad">{t.unidad}</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="prod-unidades" className="block text-sm font-semibold">{t.unidadesPorVenta}</label>
+                <input id="prod-unidades" inputMode="decimal" required value={formPropio.unidades_por_venta}
+                  onChange={(e) => setFormPropio({ ...formPropio, unidades_por_venta: e.target.value })}
+                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="prod-precio" className="block text-sm font-semibold">{t.precioOpcional}</label>
+              <input id="prod-precio" inputMode="decimal" value={formPropio.precio}
+                onChange={(e) => setFormPropio({ ...formPropio, precio: e.target.value })}
+                className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
+            </div>
+            {errorModal && <p role="alert" className="rounded-xl border border-error bg-error-fondo px-4 py-3 text-sm text-error">{errorModal}</p>}
+          </form>
+        </Modal>
+      )}
+
+      {editando && (
+        <Modal
+          titulo={t.modalEditar}
+          onClose={() => setEditando(null)}
+          hayCambios={cambiosEdit}
+          ocupado={ocupado}
+          footer={(
+            <button
+              type="submit"
+              form="form-producto-editar"
+              disabled={ocupado}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-cartel px-6 text-base font-semibold text-white disabled:opacity-60"
+            >
+              {ocupado ? t.guardando : t.guardarCambios}
+            </button>
+          )}
+        >
+          <form id="form-producto-editar" onSubmit={guardarEdicion} className="space-y-4">
+            <div className="space-y-2">
+              <label htmlFor="edit-nombre" className="block text-sm font-semibold">{t.nombre}</label>
+              <input id="edit-nombre" required maxLength={150} value={formEdit.nombre}
+                onChange={(e) => setFormEdit({ ...formEdit, nombre: e.target.value })}
+                className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label htmlFor="edit-unidad" className="block text-sm font-semibold">{t.unidadVenta}</label>
+                <select id="edit-unidad" value={formEdit.unidad_venta}
+                  onChange={(e) => setFormEdit({ ...formEdit, unidad_venta: e.target.value })}
+                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-3 text-base outline-none focus:border-cartel">
+                  <option value="kg">{t.kg}</option>
+                  <option value="unidad">{t.unidad}</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="edit-unidades" className="block text-sm font-semibold">{t.unidadesPorVenta}</label>
+                <input id="edit-unidades" inputMode="decimal" required value={formEdit.unidades_por_venta}
+                  onChange={(e) => setFormEdit({ ...formEdit, unidades_por_venta: e.target.value })}
+                  className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="edit-precio" className="block text-sm font-semibold">{t.precioOpcional}</label>
+              <input id="edit-precio" inputMode="decimal" value={formEdit.precio}
+                onChange={(e) => setFormEdit({ ...formEdit, precio: e.target.value })}
+                className="min-h-12 w-full rounded-xl border border-borde bg-papel px-4 text-base outline-none focus:border-cartel" />
+            </div>
+            {errorModal && <p role="alert" className="rounded-xl border border-error bg-error-fondo px-4 py-3 text-sm text-error">{errorModal}</p>}
+          </form>
+        </Modal>
+      )}
+    </PanelLayout>
   );
 }

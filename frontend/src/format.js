@@ -1,0 +1,34 @@
+export function formatearPrecio(valor) {
+  if (valor === null || valor === undefined || String(valor).trim() === '') return 'Sin precio';
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return `$ ${valor}`;
+  const tieneDecimales = Math.abs(numero - Math.round(numero)) > 0.0001;
+  const texto = numero.toLocaleString('es-AR', {
+    minimumFractionDigits: tieneDecimales ? 2 : 0,
+    maximumFractionDigits: tieneDecimales ? 2 : 0,
+  });
+  return `$ ${texto}`;
+}
+
+export function formatearEntero(valor) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return String(valor ?? '');
+  return numero.toLocaleString('es-AR', { maximumFractionDigits: 0 });
+}
+
+export function formatearUnidades(valor) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return '';
+  const texto = formatearEntero(numero);
+  return `${texto} ${numero === 1 ? 'unidad' : 'unidades'}`;
+}
+
+export function formatearCantidad(cantidad, unidadVenta) {
+  const numero = Number(cantidad);
+  if (!Number.isFinite(numero)) return String(cantidad ?? '');
+  if (unidadVenta === 'unidad') {
+    const texto = formatearEntero(numero);
+    return `${texto} ${numero === 1 ? 'unidad' : 'unidades'}`;
+  }
+  return `${numero.toLocaleString('es-AR', { maximumFractionDigits: 3 })} kg`;
+}

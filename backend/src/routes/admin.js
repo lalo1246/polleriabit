@@ -154,7 +154,7 @@ router.post('/negocios/:id/productos/desde-catalogo', requireRole('superadmin'),
     const resultado = await agregarProductosDesdeCatalogo({
       negocioId: req.negocio.id,
       actorId: req.auth.userId,
-      catalogoIds: req.body?.catalogo_ids,
+      items: req.body?.items ?? req.body?.catalogo_ids,
     });
     return res.status(201).json(resultado);
   } catch (error) {

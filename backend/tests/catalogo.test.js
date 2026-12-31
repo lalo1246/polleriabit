@@ -177,10 +177,17 @@ describe('productos del negocio', () => {
 
     const ids = ['Pollo entero', 'Patitas', 'Huevo docena', 'Huevo unidad', 'Pechuga']
       .map((nombre) => porNombre(catalogo, nombre).id);
+    const items = [
+      { catalogo_producto_id: ids[0], precio: '4500.00' },
+      { catalogo_producto_id: ids[1], precio: null },
+      { catalogo_producto_id: ids[2], precio: '1200.50' },
+      { catalogo_producto_id: ids[3], precio: '' },
+      { catalogo_producto_id: ids[4], precio: '3000' },
+    ];
     const alta = await api('/api/productos/desde-catalogo', {
       method: 'POST',
       cookie: duenoCookie,
-      body: { catalogo_ids: ids },
+      body: { items },
     });
     assert.equal(alta.status, 201);
     assert.equal(alta.data.creados.length, 4);
@@ -189,9 +196,20 @@ describe('productos del negocio', () => {
     assert.equal(alta.data.existentes[0].motivo, 'nombre_existente');
 
     const creados = alta.data.creados;
-    assert.ok(creados.every((p) => Number(p.activo) === 0 && p.precio === null));
-    assert.equal(porNombre(creados, 'Huevo docena').unidades_por_venta, '12.000');
-    assert.equal(porNombre(creados, 'Pollo entero').creado_por_usuario_id, duenoA.id);
+    const polloCreado = porNombre(creados, 'Pollo entero');
+    assert.equal(Number(polloCreado.activo), 1);
+    assert.equal(polloCreado.precio, '4500.00');
+    const patitasCreadas = porNombre(creados, 'Patitas');
+    assert.equal(Number(patitasCreadas.activo), 0);
+    assert.equal(patitasCreadas.precio, null);
+    const docenaCreada = porNombre(creados, 'Huevo docena');
+    assert.equal(Number(docenaCreada.activo), 1);
+    assert.equal(docenaCreada.precio, '1200.50');
+    assert.equal(docenaCreada.unidades_por_venta, '12.000');
+    const unidadCreada = porNombre(creados, 'Huevo unidad');
+    assert.equal(Number(unidadCreada.activo), 0);
+    assert.equal(unidadCreada.precio, null);
+    assert.equal(polloCreado.creado_por_usuario_id, duenoA.id);
 
     const [insumosRows] = await pool.query(
       'SELECT nombre, unidad FROM insumos WHERE negocio_id = ? ORDER BY nombre',
@@ -219,7 +237,7 @@ describe('productos del negocio', () => {
     const repetido = await api('/api/productos/desde-catalogo', {
       method: 'POST',
       cookie: duenoCookie,
-      body: { catalogo_ids: ids.slice(0, 4) },
+      body: { items: items.slice(0, 4) },
     });
     assert.equal(repetido.status, 201);
     assert.equal(repetido.data.creados.length, 0);
@@ -264,13 +282,22 @@ describe('productos del negocio', () => {
     assert.equal(Number(activar.data.activo), 0);
 
     const conPrecio = await api(`/api/productos/${id}`, {
-      method: 'PATCH', cookie: duenoCookie, body: { precio: '4500.50', activo: true },
+      method: 'PATCH', cookie: duenoCookie, body: { precio: '4500.50' },
     });
     assert.equal(conPrecio.status, 200);
     assert.equal(Number(conPrecio.data.activo), 1);
     assert.equal(conPrecio.data.precio, '4500.50');
     assert.equal(conPrecio.data.creado_por_usuario_id, duenoA.id);
     assert.equal(conPrecio.data.modificado_por_usuario_id, duenoA.id);
+
+    const desactivado = await api(`/api/productos/${id}`, {
+      method: 'PATCH', cookie: duenoCookie, body: { activo: false },
+    });
+    assert.equal(Number(desactivado.data.activo), 0);
+    const reactivadoPrecio = await api(`/api/productos/${id}`, {
+      method: 'PATCH', cookie: duenoCookie, body: { precio: '4600.00' },
+    });
+    assert.equal(Number(reactivadoPrecio.data.activo), 0);
 
     const sinPrecio = await api(`/api/productos/${id}`, {
       method: 'PATCH', cookie: duenoCookie, body: { precio: null },

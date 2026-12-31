@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import PanelLayout from '../components/PanelLayout.jsx';
 import { SITE } from '../config.js';
 
 const { textos } = SITE;
 const t = textos.cambiarPassword;
 
 export default function CambiarPassword() {
-  const { usuario, cambiarPassword, logout } = useAuth();
+  const { usuario, cambiarPassword } = useAuth();
   const navigate = useNavigate();
   const [actual, setActual] = useState('');
   const [nueva, setNueva] = useState('');
@@ -15,7 +16,6 @@ export default function CambiarPassword() {
   const [error, setError] = useState('');
   const [exito, setExito] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [saliendo, setSaliendo] = useState(false);
 
   const forzado = Boolean(usuario?.debe_cambiar_password);
 
@@ -64,50 +64,14 @@ export default function CambiarPassword() {
     }
   };
 
-  const handleLogout = async () => {
-    setError('');
-    setSaliendo(true);
-    try {
-      await logout();
-      navigate('/ingresar', { replace: true });
-    } catch {
-      setError(textos.erroresSesion.servidor);
-    } finally {
-      setSaliendo(false);
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-papel">
-      <header className="border-b border-tinta/15 bg-superficie">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
-          <span className="font-display text-2xl font-extrabold tracking-tight text-cartel">{SITE.nombre}</span>
-          {forzado ? (
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={saliendo}
-              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta disabled:opacity-60"
-            >
-              {saliendo ? textos.panel.cerrando : textos.panel.cerrarSesion}
-            </button>
-          ) : (
-            <Link
-              to="/panel"
-              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
-            >
-              {t.volverPanel}
-            </Link>
-          )}
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-md px-5 py-12 sm:py-20">
-        <div className="rounded-3xl border border-tinta/15 bg-superficie p-6 sm:p-8">
+    <PanelLayout>
+      <div className="mx-auto max-w-md">
+        <div className="rounded-3xl border border-tinta/15 bg-superficie p-5 sm:p-8">
           <h1 className="font-display text-2xl font-extrabold sm:text-3xl">{t.titulo}</h1>
           <p className="mt-2 text-base text-texto-suave">{forzado ? t.obligatorio : t.subtitulo}</p>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
             <div className="space-y-2">
               <label htmlFor="password-actual" className="block text-sm font-semibold">{t.actual}</label>
               <input
@@ -172,7 +136,7 @@ export default function CambiarPassword() {
             </button>
           </form>
         </div>
-      </main>
-    </div>
+      </div>
+    </PanelLayout>
   );
 }

@@ -41,7 +41,7 @@ router.post('/productos/desde-catalogo', requireRole('dueno'), async (req, res, 
     const resultado = await agregarProductosDesdeCatalogo({
       negocioId: req.auth.negocioId,
       actorId: req.auth.userId,
-      catalogoIds: req.body?.catalogo_ids,
+      items: req.body?.items ?? req.body?.catalogo_ids,
     });
     return res.status(201).json(resultado);
   } catch (error) {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { apiFetch, ApiError } from '../api.js';
-import { useAuth } from '../auth/AuthContext.jsx';
+import PanelLayout from '../components/PanelLayout.jsx';
 import { SITE } from '../config.js';
 
 const { textos } = SITE;
@@ -16,8 +16,6 @@ function mensajeError(error, fallback) {
 }
 
 export default function PanelSuperadmin() {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
   const [negocios, setNegocios] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
@@ -43,11 +41,6 @@ export default function PanelSuperadmin() {
   useEffect(() => {
     cargar();
   }, [cargar]);
-
-  const handleLogout = async () => {
-    await logout();
-    navigate('/ingresar', { replace: true });
-  };
 
   const handleCrear = async (event) => {
     event.preventDefault();
@@ -97,35 +90,8 @@ export default function PanelSuperadmin() {
   };
 
   return (
-    <div className="min-h-screen bg-papel">
-      <header className="border-b border-tinta/15 bg-superficie">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-          <span className="font-display text-2xl font-extrabold tracking-tight text-cartel">{SITE.nombre}</span>
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Link
-              to="/panel/catalogo"
-              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
-            >
-              {textos.panel.catalogo}
-            </Link>
-            <Link
-              to="/cambiar-password"
-              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
-            >
-              {textos.panel.cambiarPassword}
-            </Link>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
-            >
-              {textos.panel.cerrarSesion}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+    <PanelLayout>
+      <div>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-hoja">{textos.panel.roles.superadmin}</p>
@@ -217,7 +183,7 @@ export default function PanelSuperadmin() {
             </ul>
           )}
         </div>
-      </main>
-    </div>
+      </div>
+    </PanelLayout>
   );
 }

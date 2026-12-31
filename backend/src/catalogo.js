@@ -192,7 +192,11 @@ function validarProducto(data, base = {}) {
   );
   const insumoId = normalizarInsumoId(data.insumo_id !== undefined ? data.insumo_id : base.insumo_id);
   let activo = normalizarActivo(data.activo, base.activo !== undefined ? Number(base.activo) : 1);
-  if (precio === null) activo = 0;
+  if (precio === null) {
+    activo = 0;
+  } else if (data.activo === undefined && base.precio === null && data.precio !== undefined) {
+    activo = 1;
+  }
   return { nombre, unidadVenta, precio, unidadesPorVenta, insumoId, activo };
 }
 
@@ -245,32 +249,40 @@ export async function actualizarProducto({ negocioId, actorId, productoId, data 
   return obtenerProducto(pool, negocioId, Number(productoId));
 }
 
-export async function agregarProductosDesdeCatalogo({ negocioId, actorId, catalogoIds }) {
-  if (!Array.isArray(catalogoIds) || catalogoIds.length === 0) {
+export async function agregarProductosDesdeCatalogo({ negocioId, actorId, items, catalogoIds }) {
+  const rawItems = items !== undefined ? items : catalogoIds;
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new ApiError(400, 'Elegí al menos un producto del catálogo');
   }
-  const ids = [];
-  for (const rawId of catalogoIds) {
-    const id = normalizarIdCatalogo(rawId);
-    if (!ids.includes(id)) ids.push(id);
+  const seleccion = [];
+  const ids = new Set();
+  for (const raw of rawItems) {
+    const esObjeto = raw !== null && typeof raw === 'object';
+    const id = normalizarIdCatalogo(esObjeto ? raw.catalogo_producto_id : raw);
+    if (ids.has(id)) throw new ApiError(400, 'Producto de catálogo repetido');
+    ids.add(id);
+    const precio = esObjeto ? normalizarPrecio(raw.precio) : null;
+    seleccion.push({ id, precio });
   }
-  if (ids.length > 100) throw new ApiError(400, 'Demasiados productos en una sola operación');
+  if (seleccion.length > 100) throw new ApiError(400, 'Demasiados productos en una sola operación');
 
+  const catIds = seleccion.map((item) => item.id);
   return withTransaction(async (conn) => {
-    const placeholders = ids.map(() => '?').join(', ');
+    const placeholders = catIds.map(() => '?').join(', ');
     const [catalogoRows] = await conn.query(
       `SELECT id, nombre, unidad_venta, unidades_que_descuenta, insumo_sugerido
        FROM catalogo_productos WHERE id IN (${placeholders})`,
-      ids
+      catIds
     );
     const porId = new Map(catalogoRows.map((row) => [Number(row.id), row]));
-    if (porId.size !== ids.length) {
+    if (porId.size !== seleccion.length) {
       throw new ApiError(404, 'Algún producto del catálogo no existe');
     }
 
     const creados = [];
     const existentes = [];
-    for (const id of ids) {
+    for (const seleccionado of seleccion) {
+      const id = seleccionado.id;
       const item = porId.get(id);
       const [existentesRows] = await conn.query(
         `SELECT id, nombre, catalogo_producto_id
@@ -298,10 +310,10 @@ export async function agregarProductosDesdeCatalogo({ negocioId, actorId, catalo
         `INSERT INTO productos
           (negocio_id, nombre, unidad_venta, precio, insumo_id, catalogo_producto_id,
            unidades_por_venta, activo, creado_por_usuario_id, modificado_por_usuario_id)
-         VALUES (?, ?, ?, NULL, ?, ?, ?, 0, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          negocioId, item.nombre, item.unidad_venta, insumoId, id,
-          item.unidades_que_descuenta, actorId, actorId,
+          negocioId, item.nombre, item.unidad_venta, seleccionado.precio, insumoId, id,
+          item.unidades_que_descuenta, seleccionado.precio === null ? 0 : 1, actorId, actorId,
         ]
       );
       creados.push(await obtenerProducto(conn, negocioId, Number(result.insertId)));
