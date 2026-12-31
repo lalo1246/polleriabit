@@ -14,14 +14,22 @@ function itemsPara(usuario) {
       { to: '/cambiar-password', label: t.cambiarPassword },
     ];
   }
-  return [
+  const items = [
     { to: '/panel', label: t.inicio },
     { to: '/panel/ventas', label: t.ventas },
     { to: '/panel/clientes', label: t.clientes },
     { to: '/panel/productos', label: t.productos },
     { to: '/panel/promos', label: t.promos },
-    { to: '/cambiar-password', label: t.cambiarPassword },
   ];
+  if (usuario.rol === 'dueno') {
+    items.push(
+      { to: '/panel/compras', label: t.compras },
+      { to: '/panel/proveedores', label: t.proveedores },
+      { to: '/panel/resumen', label: t.resumen }
+    );
+  }
+  items.push({ to: '/cambiar-password', label: t.cambiarPassword });
+  return items;
 }
 
 function esActivo(item, pathname, rol) {

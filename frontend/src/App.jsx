@@ -5,6 +5,9 @@ import RutaRol from './components/RutaRol.jsx';
 import ProductosNegocio from './components/ProductosNegocio.jsx';
 import VentasNegocio from './components/VentasNegocio.jsx';
 import ClientesNegocio from './components/ClientesNegocio.jsx';
+import ComprasNegocio from './components/ComprasNegocio.jsx';
+import ProveedoresNegocio from './components/ProveedoresNegocio.jsx';
+import ResumenNegocio from './components/ResumenNegocio.jsx';
 import PromosNegocio from './components/PromosNegocio.jsx';
 import CambiarPassword from './pages/CambiarPassword.jsx';
 import Catalogo from './pages/Catalogo.jsx';
@@ -52,6 +55,36 @@ export default function App() {
               <RutaProtegida>
                 <RutaRol roles={['dueno', 'empleado']}>
                   <ClientesNegocio />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/compras"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['dueno']}>
+                  <ComprasNegocio />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/proveedores"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['dueno']}>
+                  <ProveedoresNegocio />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/resumen"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['dueno']}>
+                  <ResumenNegocio />
                 </RutaRol>
               </RutaProtegida>
             }
@@ -112,6 +145,36 @@ export default function App() {
               <RutaProtegida>
                 <RutaRol roles={['superadmin']}>
                   <ClientesNegocio superadminMode />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/negocios/:id/compras"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <ComprasNegocio superadminMode />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/negocios/:id/proveedores"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <ProveedoresNegocio superadminMode />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/negocios/:id/resumen"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <ResumenNegocio superadminMode />
                 </RutaRol>
               </RutaProtegida>
             }

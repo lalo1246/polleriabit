@@ -147,6 +147,24 @@ export default function NegocioDetalle() {
                 >
                   {ta.gestionarClientes}
                 </Link>
+                <Link
+                  to={`/panel/negocios/${id}/compras`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-tinta/25 px-5 text-sm font-semibold text-tinta"
+                >
+                  {ta.gestionarCompras}
+                </Link>
+                <Link
+                  to={`/panel/negocios/${id}/proveedores`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-tinta/25 px-5 text-sm font-semibold text-tinta"
+                >
+                  {ta.gestionarProveedores}
+                </Link>
+                <Link
+                  to={`/panel/negocios/${id}/resumen`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-tinta/25 px-5 text-sm font-semibold text-tinta"
+                >
+                  {ta.verResumen}
+                </Link>
               </div>
             </div>
 

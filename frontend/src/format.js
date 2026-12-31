@@ -3,11 +3,11 @@ export function formatearPrecio(valor) {
   const numero = Number(valor);
   if (!Number.isFinite(numero)) return `$ ${valor}`;
   const tieneDecimales = Math.abs(numero - Math.round(numero)) > 0.0001;
-  const texto = numero.toLocaleString('es-AR', {
+  const texto = Math.abs(numero).toLocaleString('es-AR', {
     minimumFractionDigits: tieneDecimales ? 2 : 0,
     maximumFractionDigits: tieneDecimales ? 2 : 0,
   });
-  return `$ ${texto}`;
+  return `${numero < 0 ? '-' : ''}$ ${texto}`;
 }
 
 export function formatearEntero(valor) {
@@ -52,5 +52,17 @@ export function formatearFechaHora(valor) {
     month: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+  });
+}
+
+export function formatearFecha(valor) {
+  if (!valor) return '';
+  const fecha = new Date(valor);
+  if (Number.isNaN(fecha.getTime())) return String(valor);
+  return fecha.toLocaleDateString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
   });
 }

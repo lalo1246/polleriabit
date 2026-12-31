@@ -9,6 +9,18 @@ import {
   obtenerCliente,
 } from '../clientes.js';
 import {
+  listarProveedores,
+  crearProveedor,
+  actualizarProveedor,
+  obtenerProveedor,
+} from '../proveedores.js';
+import {
+  listarCompras,
+  crearCompra,
+  anularCompra,
+} from '../compras.js';
+import { obtenerResumenDia } from '../resumen.js';
+import {
   listarVentasDia,
   listarVentasCliente,
   obtenerVentaDetalle,
@@ -129,17 +141,101 @@ router.patch('/promos/:id', requireRole('dueno'), async (req, res, next) => {
   }
 });
 
-router.get('/compras', requireRole('dueno'), async (req, res, next) => {
+router.get('/insumos', requireRole('dueno'), async (req, res, next) => {
   try {
     const [rows] = await pool.query(
-      `SELECT c.id, c.fecha, c.insumo_id, i.nombre AS insumo, c.cantidad, c.costo_total
-       FROM compras c
-       JOIN insumos i ON i.negocio_id = c.negocio_id AND i.id = c.insumo_id
-       WHERE c.negocio_id = ?
-       ORDER BY c.fecha DESC, c.id DESC`,
+      'SELECT id, negocio_id, nombre, unidad FROM insumos WHERE negocio_id = ? ORDER BY nombre, id',
       [req.auth.negocioId]
     );
     return res.json(rows);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/proveedores', requireRole('dueno'), async (req, res, next) => {
+  try {
+    return res.json(await listarProveedores({ negocioId: req.auth.negocioId, q: req.query.q }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/proveedores', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const proveedor = await crearProveedor({ negocioId: req.auth.negocioId, data: req.body ?? {} });
+    return res.status(201).json(proveedor);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch('/proveedores/:id', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const proveedor = await actualizarProveedor({
+      negocioId: req.auth.negocioId,
+      proveedorId: req.params.id,
+      data: req.body ?? {},
+    });
+    return res.json(proveedor);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/proveedores/:id/compras', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const proveedor = await obtenerProveedor(req.auth.negocioId, req.params.id);
+    if (!proveedor) return res.status(404).json({ error: 'Proveedor no encontrado' });
+    return res.json(await listarCompras({
+      negocioId: req.auth.negocioId,
+      proveedorId: req.params.id,
+    }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/compras', requireRole('dueno'), async (req, res, next) => {
+  try {
+    return res.json(await listarCompras({
+      negocioId: req.auth.negocioId,
+      fecha: req.query.fecha,
+      proveedorId: req.query.proveedor_id,
+    }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/compras', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const compra = await crearCompra({ negocioId: req.auth.negocioId, data: req.body ?? {} });
+    return res.status(201).json(compra);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch('/compras/:id/anular', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const compra = await anularCompra({
+      negocioId: req.auth.negocioId,
+      usuarioId: req.auth.userId,
+      compraId: req.params.id,
+    });
+    return res.json(compra);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/resumen', requireRole('dueno'), async (req, res, next) => {
+  try {
+    return res.json(await obtenerResumenDia({
+      negocioId: req.auth.negocioId,
+      fecha: req.query.fecha,
+    }));
   } catch (error) {
     return next(error);
   }

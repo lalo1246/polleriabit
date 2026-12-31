@@ -4,6 +4,9 @@ import { pool, withTransaction } from '../db.js';
 import { requireAuth, requireRole, requireNegocio } from '../auth.js';
 import { isEmail, isPositiveInt } from '../validation.js';
 import { listarClientes, obtenerCliente } from '../clientes.js';
+import { listarProveedores, obtenerProveedor } from '../proveedores.js';
+import { listarCompras } from '../compras.js';
+import { obtenerResumenDia } from '../resumen.js';
 import { listarVentasDia, listarVentasCliente } from '../ventas.js';
 import {
   listarProductos,
@@ -247,15 +250,43 @@ router.get('/negocios/:id/clientes/:clienteId/ventas', requireRole('superadmin')
 
 router.get('/negocios/:id/compras', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT c.id, c.fecha, c.insumo_id, i.nombre AS insumo, c.cantidad, c.costo_total
-       FROM compras c
-       JOIN insumos i ON i.negocio_id = c.negocio_id AND i.id = c.insumo_id
-       WHERE c.negocio_id = ?
-       ORDER BY c.fecha DESC, c.id DESC`,
-      [req.negocio.id]
-    );
-    return res.json(rows);
+    return res.json(await listarCompras({
+      negocioId: req.negocio.id,
+      fecha: req.query.fecha,
+      proveedorId: req.query.proveedor_id,
+    }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/proveedores', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    return res.json(await listarProveedores({ negocioId: req.negocio.id, q: req.query.q }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/proveedores/:proveedorId/compras', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const proveedor = await obtenerProveedor(req.negocio.id, req.params.proveedorId);
+    if (!proveedor) return res.status(404).json({ error: 'Proveedor no encontrado' });
+    return res.json(await listarCompras({
+      negocioId: req.negocio.id,
+      proveedorId: req.params.proveedorId,
+    }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/resumen', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    return res.json(await obtenerResumenDia({
+      negocioId: req.negocio.id,
+      fecha: req.query.fecha,
+    }));
   } catch (error) {
     return next(error);
   }

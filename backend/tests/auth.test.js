@@ -100,11 +100,17 @@ before(async () => {
   productoB = Number(pB.insertId);
 
   await pool.query(
-    'INSERT INTO compras (negocio_id, fecha, insumo_id, cantidad, costo_total) VALUES (?, NOW(), ?, 10.000, 20000.00)',
+    `INSERT INTO compras
+      (negocio_id, fecha, insumo_id, cantidad, presentacion, cantidad_envases,
+       contenido_por_envase, unidad_base, costo_total, costo_unitario_base)
+     VALUES (?, NOW(), ?, 10.000, 'kg', 1.000, 10.000, 'kg', 20000.00, 2000.0000)`,
     [negocioA, iA.insertId]
   );
   await pool.query(
-    'INSERT INTO compras (negocio_id, fecha, insumo_id, cantidad, costo_total) VALUES (?, NOW(), ?, 5.000, 12000.00)',
+    `INSERT INTO compras
+      (negocio_id, fecha, insumo_id, cantidad, presentacion, cantidad_envases,
+       contenido_por_envase, unidad_base, costo_total, costo_unitario_base)
+     VALUES (?, NOW(), ?, 5.000, 'kg', 1.000, 5.000, 'kg', 12000.00, 2400.0000)`,
     [negocioB, iB.insertId]
   );
 });

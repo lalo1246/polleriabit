@@ -82,7 +82,7 @@ async function cargarItemsVentas(ejecutor, negocioId, ventaIds) {
   if (!ventaIds.length) return new Map();
   const placeholders = ventaIds.map(() => '?').join(', ');
   const [items] = await ejecutor.query(
-    `SELECT id, venta_id, tipo, producto_id, promo_id, descripcion, cantidad,
+    `SELECT id, venta_id, tipo, producto_id, promo_id, insumo_id, descripcion, cantidad,
             precio_unitario, importe, unidad_venta, unidades_por_venta
      FROM venta_items
      WHERE negocio_id = ? AND venta_id IN (${placeholders})
@@ -102,7 +102,7 @@ async function cargarComponentes(ejecutor, negocioId, itemIds) {
   if (!itemIds.length) return new Map();
   const placeholders = itemIds.map(() => '?').join(', ');
   const [rows] = await ejecutor.query(
-    `SELECT id, venta_item_id, producto_id, descripcion, cantidad,
+    `SELECT id, venta_item_id, producto_id, insumo_id, descripcion, cantidad,
             unidad_venta, unidades_por_venta
      FROM venta_item_componentes
      WHERE negocio_id = ? AND venta_item_id IN (${placeholders})
@@ -218,7 +218,7 @@ async function resolverItemsVenta(conn, negocioId, rawItems) {
       if (!isPositiveInt(raw.producto_id)) throw new ApiError(400, 'Producto inválido');
       const productoId = Number(raw.producto_id);
       const [rows] = await conn.query(
-        `SELECT id, nombre, unidad_venta, precio, unidades_por_venta, activo
+        `SELECT id, nombre, unidad_venta, precio, unidades_por_venta, activo, insumo_id
          FROM productos WHERE negocio_id = ? AND id = ?`,
         [negocioId, productoId]
       );
@@ -234,6 +234,7 @@ async function resolverItemsVenta(conn, negocioId, rawItems) {
         tipo: 'producto',
         productoId,
         promoId: null,
+        insumoId: producto.insumo_id,
         descripcion: producto.nombre,
         cantidadDB: cantidad.cantidadDB,
         precioUnitario: producto.precio,
@@ -258,7 +259,7 @@ async function resolverItemsVenta(conn, negocioId, rawItems) {
       subtotalCentavos += importeCentavos;
 
       const [componentesRows] = await conn.query(
-        `SELECT pi.producto_id, pi.cantidad, p.nombre, p.unidad_venta, p.unidades_por_venta
+        `SELECT pi.producto_id, pi.cantidad, p.nombre, p.unidad_venta, p.unidades_por_venta, p.insumo_id
          FROM promo_items pi
          JOIN productos p ON p.negocio_id = pi.negocio_id AND p.id = pi.producto_id
          WHERE pi.negocio_id = ? AND pi.promo_id = ?
@@ -270,6 +271,7 @@ async function resolverItemsVenta(conn, negocioId, rawItems) {
         const cantidadItem = decimalAMilesimas(componente.cantidad, 'Cantidad de componente');
         return {
           productoId: Number(componente.producto_id),
+          insumoId: componente.insumo_id,
           descripcion: componente.nombre,
           cantidadDB: milesimasADecimal(cantidadItem * cantidadPromos),
           unidadVenta: componente.unidad_venta,
@@ -280,6 +282,7 @@ async function resolverItemsVenta(conn, negocioId, rawItems) {
         tipo: 'promo',
         productoId: null,
         promoId,
+        insumoId: null,
         descripcion: promo.nombre,
         cantidadDB: milesimasADecimal(cantidadPromos * 1000n),
         precioUnitario: promo.precio,
@@ -331,11 +334,11 @@ export async function crearVenta({ negocioId, usuarioId, data }) {
     for (const linea of lineas) {
       const [itemResult] = await conn.query(
         `INSERT INTO venta_items
-          (negocio_id, venta_id, tipo, producto_id, promo_id, descripcion, cantidad,
+          (negocio_id, venta_id, tipo, producto_id, promo_id, insumo_id, descripcion, cantidad,
            precio_unitario, importe, unidad_venta, unidades_por_venta)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          negocioId, ventaId, linea.tipo, linea.productoId, linea.promoId,
+          negocioId, ventaId, linea.tipo, linea.productoId, linea.promoId, linea.insumoId,
           linea.descripcion, linea.cantidadDB, linea.precioUnitario, linea.importe,
           linea.unidadVenta, linea.unidadesPorVenta,
         ]
@@ -344,12 +347,13 @@ export async function crearVenta({ negocioId, usuarioId, data }) {
       for (const componente of linea.componentes) {
         await conn.query(
           `INSERT INTO venta_item_componentes
-            (negocio_id, venta_item_id, producto_id, descripcion, cantidad,
+            (negocio_id, venta_item_id, producto_id, insumo_id, descripcion, cantidad,
              unidad_venta, unidades_por_venta)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            negocioId, ventaItemId, componente.productoId, componente.descripcion,
-            componente.cantidadDB, componente.unidadVenta, componente.unidadesPorVenta,
+            negocioId, ventaItemId, componente.productoId, componente.insumoId,
+            componente.descripcion, componente.cantidadDB, componente.unidadVenta,
+            componente.unidadesPorVenta,
           ]
         );
       }
