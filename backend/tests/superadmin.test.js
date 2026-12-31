@@ -137,8 +137,10 @@ describe('superadmin panel', () => {
 
     const ventas = await api(`/api/negocios/${negocioA}/ventas`, { cookie });
     assert.equal(ventas.status, 200);
-    assert.equal(ventas.data.length, 1);
-    assert.equal(ventas.data[0].total, '4000.00');
+    assert.equal(ventas.data.ventas.length, 1);
+    assert.equal(ventas.data.ventas[0].total, '4000.00');
+    assert.equal(ventas.data.resumen.total_vendido, '4000.00');
+    assert.equal(ventas.data.resumen.total_pendiente, '0.00');
 
     const compras = await api(`/api/negocios/${negocioA}/compras`, { cookie });
     assert.equal(compras.status, 200);

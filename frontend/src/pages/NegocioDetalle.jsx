@@ -54,13 +54,14 @@ export default function NegocioDetalle() {
     setCargando(true);
     setError('');
     try {
-      const [n, usuarios, productos, ventas, compras] = await Promise.all([
+      const [n, usuarios, productos, ventasRespuesta, compras] = await Promise.all([
         apiFetch(`/api/negocios/${id}`),
         apiFetch(`/api/negocios/${id}/usuarios`),
         apiFetch(`/api/negocios/${id}/productos`),
         apiFetch(`/api/negocios/${id}/ventas`),
         apiFetch(`/api/negocios/${id}/compras`),
       ]);
+      const ventas = Array.isArray(ventasRespuesta) ? ventasRespuesta : (ventasRespuesta?.ventas ?? []);
       setNegocio(n);
       setDatos({ usuarios, productos, ventas, compras });
     } catch (err) {
@@ -133,6 +134,18 @@ export default function NegocioDetalle() {
                   className="inline-flex min-h-11 items-center justify-center rounded-full bg-tinta px-5 text-sm font-semibold text-papel"
                 >
                   {ta.gestionarPromos}
+                </Link>
+                <Link
+                  to={`/panel/negocios/${id}/ventas`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-tinta/25 px-5 text-sm font-semibold text-tinta"
+                >
+                  {ta.gestionarVentas}
+                </Link>
+                <Link
+                  to={`/panel/negocios/${id}/clientes`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-tinta/25 px-5 text-sm font-semibold text-tinta"
+                >
+                  {ta.gestionarClientes}
                 </Link>
               </div>
             </div>

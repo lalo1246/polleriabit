@@ -53,7 +53,7 @@ const EXPECTED_SCHEMA = {
         created_at: { type: 'timestamp', nullable: 'NO', default: 'CURRENT_TIMESTAMP', extra: 'DEFAULT_GENERATED' },
         updated_at: { type: 'timestamp', nullable: 'NO', default: 'CURRENT_TIMESTAMP', extra: 'DEFAULT_GENERATED on update CURRENT_TIMESTAMP' },
       },
-      indexes: { PRIMARY: ['id'], uq_clientes_scope: ['negocio_id', 'id'] },
+      indexes: { PRIMARY: ['id'], uq_clientes_scope: ['negocio_id', 'id'], uq_clientes_telefono: ['negocio_id', 'telefono'] },
       foreignKeys: { fk_clientes_negocio: { columns: ['negocio_id'], refTable: 'negocios', refColumns: ['id'] } },
     },
     insumos: {
@@ -224,12 +224,15 @@ const EXPECTED_SCHEMA = {
         telegram_update_id: { type: 'bigint unsigned', nullable: 'YES', default: null, extra: '' },
         created_at: { type: 'timestamp', nullable: 'NO', default: 'CURRENT_TIMESTAMP', extra: 'DEFAULT_GENERATED' },
         updated_at: { type: 'timestamp', nullable: 'NO', default: 'CURRENT_TIMESTAMP', extra: 'DEFAULT_GENERATED on update CURRENT_TIMESTAMP' },
+        anulada_at: { type: 'datetime', nullable: 'YES', default: null, extra: '' },
+        anulada_por_usuario_id: { type: 'bigint unsigned', nullable: 'YES', default: null, extra: '' },
       },
       indexes: {
         PRIMARY: ['id'], uq_ventas_scope: ['negocio_id', 'id'], uq_ventas_pedido: ['negocio_id', 'numero_pedido'],
         uq_ventas_telegram_update: ['telegram_update_id'], idx_ventas_fecha: ['negocio_id', 'created_at'],
         fk_ventas_cliente: ['negocio_id', 'cliente_id'], fk_ventas_usuario: ['negocio_id', 'usuario_id'],
         fk_ventas_zona: ['negocio_id', 'zona_id'], fk_ventas_cadete: ['negocio_id', 'cadete_id'],
+        idx_ventas_anulada_por: ['anulada_por_usuario_id'],
       },
       foreignKeys: {
         fk_ventas_negocio: { columns: ['negocio_id'], refTable: 'negocios', refColumns: ['id'] },
@@ -237,6 +240,7 @@ const EXPECTED_SCHEMA = {
         fk_ventas_usuario: { columns: ['negocio_id', 'usuario_id'], refTable: 'usuarios', refColumns: ['negocio_id', 'id'] },
         fk_ventas_zona: { columns: ['negocio_id', 'zona_id'], refTable: 'zonas_envio', refColumns: ['negocio_id', 'id'] },
         fk_ventas_cadete: { columns: ['negocio_id', 'cadete_id'], refTable: 'cadetes', refColumns: ['negocio_id', 'id'] },
+        fk_ventas_anulada_por: { columns: ['anulada_por_usuario_id'], refTable: 'usuarios', refColumns: ['id'] },
       },
     },
     venta_items: {
@@ -249,6 +253,8 @@ const EXPECTED_SCHEMA = {
         promo_id: { type: 'bigint unsigned', nullable: 'YES', default: null, extra: '' },
         descripcion: { type: 'varchar(200)', nullable: 'NO', default: null, extra: '' },
         cantidad: { type: 'decimal(10,3)', nullable: 'NO', default: null, extra: '' },
+        unidad_venta: { type: "enum('kg','unidad')", nullable: 'YES', default: null, extra: '' },
+        unidades_por_venta: { type: 'decimal(10,3)', nullable: 'YES', default: null, extra: '' },
         precio_unitario: { type: 'decimal(10,2)', nullable: 'NO', default: null, extra: '' },
         importe: { type: 'decimal(10,2)', nullable: 'NO', default: null, extra: '' },
       },
@@ -266,7 +272,10 @@ const EXPECTED_SCHEMA = {
         negocio_id: { type: 'bigint unsigned', nullable: 'NO', default: null, extra: '' },
         venta_item_id: { type: 'bigint unsigned', nullable: 'NO', default: null, extra: '' },
         producto_id: { type: 'bigint unsigned', nullable: 'NO', default: null, extra: '' },
-        peso_real: { type: 'decimal(10,3)', nullable: 'NO', default: null, extra: '' },
+        descripcion: { type: 'varchar(200)', nullable: 'NO', default: null, extra: '' },
+        cantidad: { type: 'decimal(10,3)', nullable: 'NO', default: null, extra: '' },
+        unidad_venta: { type: "enum('kg','unidad')", nullable: 'NO', default: null, extra: '' },
+        unidades_por_venta: { type: 'decimal(10,3)', nullable: 'NO', default: null, extra: '' },
       },
       indexes: { PRIMARY: ['id'], uq_componentes_scope: ['negocio_id', 'id'], idx_componentes_item: ['negocio_id', 'venta_item_id'], fk_componentes_producto: ['negocio_id', 'producto_id'] },
       foreignKeys: {

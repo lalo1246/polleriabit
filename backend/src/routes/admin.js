@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import { pool, withTransaction } from '../db.js';
 import { requireAuth, requireRole, requireNegocio } from '../auth.js';
 import { isEmail, isPositiveInt } from '../validation.js';
+import { listarClientes, obtenerCliente } from '../clientes.js';
+import { listarVentasDia, listarVentasCliente } from '../ventas.js';
 import {
   listarProductos,
   crearProducto,
@@ -213,13 +215,31 @@ router.patch('/negocios/:id/promos/:promoId', requireRole('superadmin'), cargarN
 
 router.get('/negocios/:id/ventas', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT id, numero_pedido, origen, estado, medio_pago, subtotal,
-              adicional_envio, total, pago_cadete, created_at
-       FROM ventas WHERE negocio_id = ? ORDER BY id DESC LIMIT 50`,
-      [req.negocio.id]
-    );
-    return res.json(rows);
+    return res.json(await listarVentasDia({
+      negocioId: req.negocio.id,
+      fecha: req.query.fecha,
+    }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/clientes', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    return res.json(await listarClientes({ negocioId: req.negocio.id, q: req.query.q }));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/clientes/:clienteId/ventas', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const cliente = await obtenerCliente(req.negocio.id, req.params.clienteId);
+    if (!cliente) return res.status(404).json({ error: 'Cliente no encontrado' });
+    return res.json(await listarVentasCliente({
+      negocioId: req.negocio.id,
+      clienteId: req.params.clienteId,
+    }));
   } catch (error) {
     return next(error);
   }

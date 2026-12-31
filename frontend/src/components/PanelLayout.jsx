@@ -16,6 +16,8 @@ function itemsPara(usuario) {
   }
   return [
     { to: '/panel', label: t.inicio },
+    { to: '/panel/ventas', label: t.ventas },
+    { to: '/panel/clientes', label: t.clientes },
     { to: '/panel/productos', label: t.productos },
     { to: '/panel/promos', label: t.promos },
     { to: '/cambiar-password', label: t.cambiarPassword },

@@ -3,6 +3,8 @@ import { AuthProvider } from './auth/AuthContext.jsx';
 import RutaProtegida from './components/RutaProtegida.jsx';
 import RutaRol from './components/RutaRol.jsx';
 import ProductosNegocio from './components/ProductosNegocio.jsx';
+import VentasNegocio from './components/VentasNegocio.jsx';
+import ClientesNegocio from './components/ClientesNegocio.jsx';
 import PromosNegocio from './components/PromosNegocio.jsx';
 import CambiarPassword from './pages/CambiarPassword.jsx';
 import Catalogo from './pages/Catalogo.jsx';
@@ -31,6 +33,26 @@ export default function App() {
             element={
               <RutaProtegida>
                 <CambiarPassword />
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/ventas"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['dueno', 'empleado']}>
+                  <VentasNegocio />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/clientes"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['dueno', 'empleado']}>
+                  <ClientesNegocio />
+                </RutaRol>
               </RutaProtegida>
             }
           />
@@ -70,6 +92,26 @@ export default function App() {
               <RutaProtegida>
                 <RutaRol roles={['superadmin']}>
                   <NegocioDetalle />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/negocios/:id/ventas"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <VentasNegocio superadminMode />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/negocios/:id/clientes"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <ClientesNegocio superadminMode />
                 </RutaRol>
               </RutaProtegida>
             }
