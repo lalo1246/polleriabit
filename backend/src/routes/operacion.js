@@ -2,18 +2,48 @@ import { Router } from 'express';
 import { pool } from '../db.js';
 import { requireAuth, requireRole, requireNegocio } from '../auth.js';
 import { isPositiveInt, isNonNegativeMoney } from '../validation.js';
+import {
+  listarProductos,
+  crearProducto,
+  actualizarProducto,
+  agregarProductosDesdeCatalogo,
+  listarPromos,
+  crearPromo,
+  actualizarPromo,
+} from '../catalogo.js';
 
 const router = Router();
 router.use(requireAuth, requireNegocio);
 
 router.get('/productos', requireRole('dueno', 'empleado'), async (req, res, next) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT id, nombre, unidad_venta, precio, insumo_id, activo
-       FROM productos WHERE negocio_id = ? ORDER BY id`,
-      [req.auth.negocioId]
-    );
-    return res.json(rows);
+    return res.json(await listarProductos(req.auth.negocioId));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/productos', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const producto = await crearProducto({
+      negocioId: req.auth.negocioId,
+      actorId: req.auth.userId,
+      data: req.body ?? {},
+    });
+    return res.status(201).json(producto);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/productos/desde-catalogo', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const resultado = await agregarProductosDesdeCatalogo({
+      negocioId: req.auth.negocioId,
+      actorId: req.auth.userId,
+      catalogoIds: req.body?.catalogo_ids,
+    });
+    return res.status(201).json(resultado);
   } catch (error) {
     return next(error);
   }
@@ -24,14 +54,62 @@ router.patch('/productos/:id/precio', requireRole('dueno'), async (req, res, nex
     return res.status(400).json({ error: 'id o precio inválido' });
   }
   try {
-    const [result] = await pool.query(
-      'UPDATE productos SET precio = ? WHERE negocio_id = ? AND id = ?',
-      [req.body.precio, req.auth.negocioId, req.params.id]
-    );
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Producto no encontrado' });
-    }
-    return res.json({ ok: true });
+    const producto = await actualizarProducto({
+      negocioId: req.auth.negocioId,
+      actorId: req.auth.userId,
+      productoId: req.params.id,
+      data: { precio: req.body.precio },
+    });
+    return res.json(producto);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch('/productos/:id', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const producto = await actualizarProducto({
+      negocioId: req.auth.negocioId,
+      actorId: req.auth.userId,
+      productoId: req.params.id,
+      data: req.body ?? {},
+    });
+    return res.json(producto);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/promos', requireRole('dueno', 'empleado'), async (req, res, next) => {
+  try {
+    return res.json(await listarPromos(req.auth.negocioId));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/promos', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const promo = await crearPromo({
+      negocioId: req.auth.negocioId,
+      actorId: req.auth.userId,
+      data: req.body ?? {},
+    });
+    return res.status(201).json(promo);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch('/promos/:id', requireRole('dueno'), async (req, res, next) => {
+  try {
+    const promo = await actualizarPromo({
+      negocioId: req.auth.negocioId,
+      actorId: req.auth.userId,
+      promoId: req.params.id,
+      data: req.body ?? {},
+    });
+    return res.json(promo);
   } catch (error) {
     return next(error);
   }

@@ -59,10 +59,22 @@ function PanelUsuario() {
             </p>
           )}
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Link
+              to="/panel/productos"
+              className="inline-flex min-h-12 items-center justify-center rounded-full bg-tinta px-6 text-base font-semibold text-papel transition hover:opacity-90"
+            >
+              {textos.panel.productos}
+            </Link>
+            <Link
+              to="/panel/promos"
+              className="inline-flex min-h-12 items-center justify-center rounded-full bg-tinta px-6 text-base font-semibold text-papel transition hover:opacity-90"
+            >
+              {textos.panel.promos}
+            </Link>
             <Link
               to="/cambiar-password"
-              className="inline-flex min-h-12 items-center justify-center rounded-full bg-tinta px-6 text-base font-semibold text-papel transition hover:opacity-90"
+              className="inline-flex min-h-12 items-center justify-center rounded-full border-2 border-tinta px-6 text-base font-semibold text-tinta transition hover:bg-papel"
             >
               {textos.panel.cambiarPassword}
             </Link>

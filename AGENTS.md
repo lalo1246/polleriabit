@@ -24,7 +24,9 @@ SaaS multi-negocio para gestión de pollerías.
 - `numero_pedido` es correlativo por negocio y lo asigna el trigger `trg_ventas_numero_pedido` con `contadores_pedidos` (atómico ante ventas simultáneas, sin duplicados ni huecos).
 - Las cuentas las crea el administrador del sistema; no hay registro público. Roles: `superadmin`, `dueno`, `empleado`. Solo `superadmin` tiene `negocio_id NULL`.
 - `negocios.estado` es `activo` o `suspendido`.
-- Excepción de acceso (solo `superadmin`, solo lectura): puede consultar los datos de cualquier negocio indicando el `negocio_id` en la ruta (`/api/negocios/:id/...`); nunca modifica datos operativos. Para `dueno` y `empleado`, `negocio_id` sale siempre de la sesión. Toda sección nueva que se agregue (clientes, delivery, etc.) debe quedar visible también en esta vista de superadmin.
+- Excepción de acceso (solo `superadmin`): puede consultar los datos de cualquier negocio indicando el `negocio_id` en la ruta (`/api/negocios/:id/...`). La escritura sobre datos de un negocio queda limitada a productos, promos y sus ítems; nunca modifica ventas, compras, clientes, delivery ni otros datos operativos. También administra el catálogo global `catalogo_productos` y las cuentas/negocios. Para `dueno` y `empleado`, `negocio_id` sale siempre de la sesión. Toda sección nueva que se agregue (clientes, delivery, etc.) debe quedar visible también en esta vista de superadmin.
+- `catalogo_productos` es global (sin `negocio_id` ni precio) y define nombre, unidad de venta, unidades que descuenta e insumo sugerido. Al agregar productos del catálogo a un negocio se crea o reutiliza el insumo del negocio por nombre sin duplicarlo, y se omiten/reportan productos ya existentes o con el mismo nombre. Un producto sin precio queda inactivo; productos y promos no se borran, se desactivan, y guardan quién los creó y modificó.
+- Las promos tienen precio fijo y al menos dos productos distintos del negocio con cantidad; los productos por `unidad` solo admiten cantidades enteras.
 
 ## Migraciones y operación
 

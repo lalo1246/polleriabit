@@ -101,7 +101,13 @@ export default function PanelSuperadmin() {
       <header className="border-b border-tinta/15 bg-superficie">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <span className="font-display text-2xl font-extrabold tracking-tight text-cartel">{SITE.nombre}</span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Link
+              to="/panel/catalogo"
+              className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"
+            >
+              {textos.panel.catalogo}
+            </Link>
             <Link
               to="/cambiar-password"
               className="inline-flex min-h-11 items-center rounded-full border border-tinta/20 px-4 text-sm font-semibold text-tinta"

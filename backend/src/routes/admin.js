@@ -3,6 +3,15 @@ import bcrypt from 'bcryptjs';
 import { pool, withTransaction } from '../db.js';
 import { requireAuth, requireRole, requireNegocio } from '../auth.js';
 import { isEmail, isPositiveInt } from '../validation.js';
+import {
+  listarProductos,
+  crearProducto,
+  actualizarProducto,
+  agregarProductosDesdeCatalogo,
+  listarPromos,
+  crearPromo,
+  actualizarPromo,
+} from '../catalogo.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -121,12 +130,82 @@ router.get('/negocios/:id/usuarios', requireRole('superadmin'), cargarNegocio, a
 
 router.get('/negocios/:id/productos', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
   try {
-    const [rows] = await pool.query(
-      `SELECT id, nombre, unidad_venta, precio, insumo_id, activo
-       FROM productos WHERE negocio_id = ? ORDER BY id`,
-      [req.negocio.id]
-    );
-    return res.json(rows);
+    return res.json(await listarProductos(req.negocio.id));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/negocios/:id/productos', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const producto = await crearProducto({
+      negocioId: req.negocio.id,
+      actorId: req.auth.userId,
+      data: req.body ?? {},
+    });
+    return res.status(201).json(producto);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/negocios/:id/productos/desde-catalogo', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const resultado = await agregarProductosDesdeCatalogo({
+      negocioId: req.negocio.id,
+      actorId: req.auth.userId,
+      catalogoIds: req.body?.catalogo_ids,
+    });
+    return res.status(201).json(resultado);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch('/negocios/:id/productos/:productoId', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const producto = await actualizarProducto({
+      negocioId: req.negocio.id,
+      actorId: req.auth.userId,
+      productoId: req.params.productoId,
+      data: req.body ?? {},
+    });
+    return res.json(producto);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.get('/negocios/:id/promos', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    return res.json(await listarPromos(req.negocio.id));
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/negocios/:id/promos', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const promo = await crearPromo({
+      negocioId: req.negocio.id,
+      actorId: req.auth.userId,
+      data: req.body ?? {},
+    });
+    return res.status(201).json(promo);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.patch('/negocios/:id/promos/:promoId', requireRole('superadmin'), cargarNegocio, async (req, res, next) => {
+  try {
+    const promo = await actualizarPromo({
+      negocioId: req.negocio.id,
+      actorId: req.auth.userId,
+      promoId: req.params.promoId,
+      data: req.body ?? {},
+    });
+    return res.json(promo);
   } catch (error) {
     return next(error);
   }

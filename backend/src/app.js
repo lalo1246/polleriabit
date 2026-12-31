@@ -4,6 +4,7 @@ import { pool } from './db.js';
 import { ApiError } from './errors.js';
 import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
+import catalogoRoutes from './routes/catalogo.js';
 import operacionRoutes from './routes/operacion.js';
 
 export function createApp() {
@@ -23,6 +24,7 @@ export function createApp() {
 
   app.use('/api/auth', authRoutes);
   app.use('/api', adminRoutes);
+  app.use('/api', catalogoRoutes);
   app.use('/api', operacionRoutes);
 
   app.use((_req, res) => res.status(404).json({ error: 'No encontrado' }));

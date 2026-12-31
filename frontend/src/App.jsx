@@ -2,7 +2,10 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import RutaProtegida from './components/RutaProtegida.jsx';
 import RutaRol from './components/RutaRol.jsx';
+import ProductosNegocio from './components/ProductosNegocio.jsx';
+import PromosNegocio from './components/PromosNegocio.jsx';
 import CambiarPassword from './pages/CambiarPassword.jsx';
+import Catalogo from './pages/Catalogo.jsx';
 import Ingresar from './pages/Ingresar.jsx';
 import Landing from './pages/Landing.jsx';
 import NegocioDetalle from './pages/NegocioDetalle.jsx';
@@ -32,11 +35,61 @@ export default function App() {
             }
           />
           <Route
+            path="/panel/productos"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['dueno', 'empleado']}>
+                  <ProductosNegocio />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/promos"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['dueno', 'empleado']}>
+                  <PromosNegocio />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/catalogo"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <Catalogo />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
             path="/panel/negocios/:id"
             element={
               <RutaProtegida>
                 <RutaRol roles={['superadmin']}>
                   <NegocioDetalle />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/negocios/:id/productos"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <ProductosNegocio superadminMode />
+                </RutaRol>
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/panel/negocios/:id/promos"
+            element={
+              <RutaProtegida>
+                <RutaRol roles={['superadmin']}>
+                  <PromosNegocio superadminMode />
                 </RutaRol>
               </RutaProtegida>
             }

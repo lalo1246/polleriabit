@@ -128,6 +128,20 @@ export default function NegocioDetalle() {
                 </span>
               </div>
               <p className="mt-3 text-sm text-texto-suave">{t.soloLectura}</p>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <Link
+                  to={`/panel/negocios/${id}/productos`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-tinta px-5 text-sm font-semibold text-papel"
+                >
+                  {ta.gestionarProductos}
+                </Link>
+                <Link
+                  to={`/panel/negocios/${id}/promos`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-tinta px-5 text-sm font-semibold text-papel"
+                >
+                  {ta.gestionarPromos}
+                </Link>
+              </div>
             </div>
 
             <div className="mt-6 flex gap-2 overflow-x-auto pb-1">
